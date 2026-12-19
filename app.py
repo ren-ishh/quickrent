@@ -81,15 +81,42 @@ def expire_login():
     expires = session.get('auth_expires')
     if any(key in session for key in ('user', 'customer', 'shop_owner')) and (not isinstance(expires, (int, float)) or expires <= time()):
         session.clear()
+        g.login_expired = True
 
 def require_sign_in(endpoint):
     if request.path.startswith('/api/'):
         return jsonify({'success': False, 'error': 'Sign in again to continue.'}), 401
-    if endpoint == 'customer_login' and request.path == '/customer/vehicles':
-        vehicle_id = request.args.get('vehicle_id')
-        if identifier(vehicle_id):
-            session['return_vehicle'] = vehicle_id
+    if request.method == 'GET':
+        if getattr(g, 'login_expired', False):
+            session['login_expired_notice'] = True
+        if endpoint == 'customer_login':
+            session.pop('rider_destination', None)
+            view = request.endpoint
+            if view == 'customer_vehicles':
+                vehicle_id = request.args.get('vehicle_id')
+                if identifier(vehicle_id):
+                    session['rider_destination'] = [view, vehicle_id]
+            elif view == 'customer_booking_detail':
+                booking_id = (request.view_args or {}).get('booking_id')
+                if identifier(booking_id):
+                    session['rider_destination'] = [view, booking_id]
+            elif view == 'customer_bookings':
+                session['rider_destination'] = [view, None]
     return redirect(url_for(endpoint))
+
+def rider_destination(saved):
+    # Destinations are fixed local GET routes. Each view still checks booking ownership.
+    if not isinstance(saved, list) or len(saved) != 2:
+        return None
+    view, item_id = saved
+    if view == 'customer_bookings':
+        return url_for('customer_bookings')
+    if identifier(item_id):
+        if view == 'customer_vehicles':
+            return url_for('customer_vehicles', vehicle_id=item_id)
+        if view == 'customer_booking_detail':
+            return url_for('customer_booking_detail', booking_id=item_id)
+    return None
 
 # ══════════════════════════════════════
 # GLOBAL VARIABLES FOR ALL HTML TEMPLATES
@@ -214,13 +241,13 @@ def login():
                 else:
                     account = None
                 if account:
-                    return_vehicle = session.get('return_vehicle')
+                    resume_rider = rider_destination(session.get('rider_destination')) if session_key == 'customer' else None
                     session.clear()
                     session[session_key] = account
                     session['auth_expires'] = response.session.expires_at or int(time()) + response.session.expires_in
                     session['access_token'] = response.session.access_token
-                    if session_key == 'customer' and identifier(return_vehicle):
-                        return redirect(url_for('customer_vehicles', vehicle_id=return_vehicle))
+                    if resume_rider:
+                        return redirect(resume_rider)
                     return redirect(url_for(destination))
                 error, status = 'Your account setup is incomplete. Please contact QuickRent support.', 403
             except AuthApiError as exc:

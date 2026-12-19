@@ -136,6 +136,41 @@ class QuickRentFlows(unittest.TestCase):
         self.assertEqual(r.status_code, 401)
         self.assertFalse(r.get_json()['success'])
 
+    def test_expired_rider_resumes_booking_details_after_signing_in(self):
+        self.set_customer(expired=True)
+        self.assertEqual(self.client.get('/customer/booking/rental-14?next=/dashboard').location,
+                         '/customer/login')
+        self.assertIn(b'Your session ended.', self.client.get('/customer/login').data)
+        self.sign_in('customer', '/customer/login', '/customer/booking/rental-14')
+        with self.client.session_transaction() as sess:
+            self.assertNotIn('rider_destination', sess)
+            self.assertNotIn('login_expired_notice', sess)
+
+    def test_rider_resumes_the_booking_list_or_selected_vehicle(self):
+        for requested, expected in (
+            ('/customer/bookings?next=/dashboard', '/customer/bookings'),
+            ('/customer/vehicles?vehicle_id=car-5', '/customer/vehicles?vehicle_id=car-5'),
+        ):
+            with self.subTest(requested=requested):
+                self.assertEqual(self.client.get(requested).location, '/customer/login')
+                self.sign_in('customer', '/customer/login', expected)
+                self.client.get('/customer/logout')
+
+    def test_staff_sign_in_discards_rider_destination(self):
+        self.assertEqual(self.client.get('/customer/booking/rental-14').location, '/customer/login')
+        self.sign_in('admin', '/customer/login', '/dashboard')
+        with self.client.session_transaction() as sess:
+            self.assertNotIn('rider_destination', sess)
+            self.assertNotIn('customer', sess)
+
+    def test_expired_api_request_does_not_save_a_resume_action(self):
+        self.set_customer(expired=True)
+        r = self.client.post('/api/customer/bookings/rental-14/cancel', json={})
+        self.assertEqual(r.status_code, 401)
+        with self.client.session_transaction() as sess:
+            self.assertNotIn('rider_destination', sess)
+        self.sign_in('customer', '/customer/login', '/customer/dashboard')
+
     def test_catalog_distinguishes_missing_optional_categories(self):
         self.set_customer()
         with patch.object(quickrent, 'db', MagicMock()) as db:

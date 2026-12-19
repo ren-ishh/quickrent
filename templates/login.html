@@ -37,6 +37,9 @@
         {% for category, message in get_flashed_messages(with_categories=true) %}
         <p class="auth-message auth-message--success" role="status">{{ message }}</p>
         {% endfor %}
+        {% if session.get('login_expired_notice') and not error %}
+        <p class="auth-message" role="status">Your session ended. Sign in again to continue.</p>
+        {% endif %}
         {% if error %}<div class="auth-error" role="alert">{{ error }}</div>{% endif %}
 
         <form class="auth-form" method="POST" action="{{ url_for('customer_login' if customer_entry else 'login') }}"
