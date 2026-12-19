@@ -895,18 +895,65 @@ def customer_vehicles():
         return render_template('customer/vehicles.html', vehicles=[], catalog_message=
                                'The vehicle catalog is temporarily unavailable. Please try again.', **context), 503
 
+BOOKING_FILTERS = {
+    'all': 'All bookings',
+    'pending': 'Pending',
+    'active': 'Active',
+    'completed': 'Completed',
+    'cancelled': 'Cancelled',
+    'overdue': 'Overdue',
+}
+
+def rider_booking_state(booking):
+    status = booking.get('status')
+    payment_status = booking.get('payment_status')
+    managed = bool((booking.get('vehicles') or {}).get('shop_id'))
+    paid = payment_status == 'paid'
+    allowed_states = ('active',) if managed else ('pending', 'active', 'overdue')
+    can_pay = not paid and status in allowed_states
+    can_cancel = (status == 'pending' and payment_status == 'pending') if managed else (
+        status in ('pending', 'active') and payment_status in (None, 'pending')
+    )
+    if status == 'pending' and managed:
+        label, next_step = 'Awaiting shop approval', 'The shop needs to accept your request before you can pay.'
+    elif status == 'active':
+        label, next_step = ('Accepted' if managed else 'Active'), (
+            'Payment recorded. Check the booking for your pickup and return details.' if paid
+            else 'Your request was accepted. Open the booking to review the total and pay.'
+        )
+    elif status == 'pending':
+        label, next_step = 'Pending', 'Open the booking to check its details.'
+    elif status == 'completed':
+        label, next_step = 'Completed', 'View the booking details and, if paid, the receipt.'
+    elif status == 'cancelled':
+        label, next_step = 'Cancelled', 'No further payment is due for this booking.'
+    elif status == 'overdue':
+        label, next_step = 'Return overdue', 'Contact the rental shop to arrange the return.'
+    else:
+        label, next_step = 'Status unavailable', 'Open the booking for details.'
+    return {'label': label, 'next_step': next_step, 'paid': paid,
+            'can_pay': can_pay, 'can_cancel': can_cancel, 'managed': managed}
+
 @app.route('/customer/bookings')
 @customer_login_required
 def customer_bookings():
+    status = request.args.get('status', 'all')
+    if status not in BOOKING_FILTERS:
+        status = 'all'
+    context = {'active_filter': status, 'status_filters': BOOKING_FILTERS, 'current_page': 'bookings'}
     try:
         customer_id = session['customer']['id']
-        status = request.args.get('status', 'all')
-        query = db.table('bookings').select('*, vehicles(name, type, daily_rate, fuel, year)').eq('customer_id', customer_id).order('created_at', desc=True)
-        if status != 'all': query = query.eq('status', status)
-        bookings = query.execute()
-        return render_template('customer/bookings.html', bookings=bookings.data or [], active_filter=status, current_page='bookings')
+        query = db.table('bookings').select('*, vehicles(*)').eq('customer_id', customer_id).order('created_at', desc=True)
+        if status != 'all':
+            query = query.eq('status', status)
+        rows = query.execute().data or []
+        for row in rows:
+            row['rider_state'] = rider_booking_state(row)
+        return render_template('customer/bookings.html', bookings=rows, **context)
     except Exception:
-        return render_template('customer/bookings.html', bookings=[], active_filter='all', current_page='bookings')
+        app.logger.exception('Could not load customer bookings')
+        return render_template('customer/bookings.html', bookings=[], booking_error=
+                               'Bookings are temporarily unavailable. Try again without submitting another request.', **context), 503
 
 @app.route('/customer/booking/<booking_id>')
 @customer_login_required
@@ -923,7 +970,8 @@ def customer_booking_detail(booking_id):
     except: days = 1
         
     return render_template('customer/booking_detail.html', booking=b, payments=payments.data or [],
-                           days=days, total=b.get('total_amount') or 0, current_page='bookings')
+                           days=days, total=b.get('total_amount') or 0,
+                           rider_state=rider_booking_state(b), current_page='bookings')
 
 @app.route('/customer/profile', methods=['GET', 'POST'])
 @customer_login_required
@@ -1122,32 +1170,41 @@ def customer_create_booking():
 @app.route('/api/customer/bookings/<booking_id>/cancel', methods=['POST'])
 @customer_login_required
 def customer_cancel_booking(booking_id):
+    if not request.is_json or not identifier(booking_id):
+        return jsonify({'success': False, 'error': 'Open the booking to cancel it.'}), 400
     try:
         cid = session['customer']['id']
-        booking = db.table('bookings').select('customer_id, vehicle_id, status, start_date, booking_ref, payment_status, vehicles(*)').eq(
+        booking = db.table('bookings').select('customer_id, vehicle_id, status, booking_ref, payment_status, vehicles(*)').eq(
             'id', booking_id).eq('customer_id', cid).execute()
-        
-        if not booking.data: return jsonify({'success': False, 'error': 'Booking not found'}), 404
+        if not booking.data:
+            return jsonify({'success': False, 'error': 'Booking not found.'}), 404
         b = booking.data[0]
-        if (b.get('vehicles') or {}).get('shop_id'):
+        state = rider_booking_state(b)
+        if not state['can_cancel']:
+            return jsonify({'success': False, 'error': 'This booking cannot be cancelled here. Contact the rental shop for help.'}), 409
+        if state['managed']:
             if not session.get('access_token'):
                 return jsonify({'success': False, 'error': 'Sign in again to cancel this request.'}), 401
             cancelled = user_database().rpc('cancel_marketplace_booking', {'booking_key': booking_id}).execute().data
             if not cancelled:
-                return jsonify({'success': False, 'error': 'Only pending, unpaid requests can be cancelled here. Contact the shop for help.'}), 409
+                return jsonify({'success': False, 'error': 'The booking changed. Refresh before trying again.'}), 409
             return jsonify({'success': True})
-        if b['status'] in ['completed', 'cancelled']: return jsonify({'success': False, 'error': 'Cannot cancel this booking'}), 400
 
-        db.table('bookings').update({'status': 'cancelled'}).eq('id', booking_id).execute()
-        if b.get('vehicle_id'): db.table('vehicles').update({'status': 'available'}).eq('id', b['vehicle_id']).execute()
-        
-        customer = db.table('customers').select('email,name').eq('id', cid).execute()
-        if customer.data:
-            send_email(customer.data[0]['email'], 'Booking Cancelled — QuickRent',
-                f"<p>Hi {customer.data[0]['name']},</p><p>Your booking <strong>{b['booking_ref']}</strong> has been cancelled.</p><p>If you paid, refund will be processed in 5–7 business days.</p><p>— QuickRent Team</p>")
+        # Preserve legacy rentals, but do not cancel a booking that changed or got paid mid-request.
+        change = db.table('bookings').update({'status': 'cancelled'}).eq('id', booking_id).eq(
+            'customer_id', cid).eq('status', b['status'])
+        change = change.is_('payment_status', 'null') if b.get('payment_status') is None else change.eq('payment_status', 'pending')
+        if not change.execute().data:
+            return jsonify({'success': False, 'error': 'The booking changed. Refresh before trying again.'}), 409
+        if b.get('vehicle_id'):
+            still_booked = db.table('bookings').select('id').eq('vehicle_id', b['vehicle_id']).in_(
+                'status', ['pending', 'active', 'overdue']).limit(1).execute().data
+            if not still_booked:
+                db.table('vehicles').update({'status': 'available'}).eq('id', b['vehicle_id']).eq('status', 'rented').execute()
         return jsonify({'success': True})
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('Could not cancel customer booking')
+        return jsonify({'success': False, 'error': 'Cancellation could not be confirmed. Refresh your bookings before retrying.'}), 503
 
 @app.route('/api/customer/bookings/<booking_id>/extend', methods=['POST'])
 @customer_login_required
@@ -1264,9 +1321,7 @@ def create_razorpay_order():
         if not booking:
             return jsonify({'success': False, 'error': 'Booking not found.'}), 404
         amount = payable_amount(booking)
-        managed = bool((booking.get('vehicles') or {}).get('shop_id'))
-        if (not amount or booking['payment_status'] == 'paid' or booking['status'] in ('cancelled', 'completed')
-                or (managed and booking['status'] != 'active')):
+        if not amount or not rider_booking_state(booking)['can_pay']:
             return jsonify({'success': False, 'error': 'This booking is not payable.'}), 409
         client, key_id = razorpay_client()
         order = client.order.create({
