@@ -7,6 +7,7 @@ import re
 import unicodedata
 
 from flask import abort, flash, redirect, render_template, request, session, url_for
+from httpx import HTTPError
 from postgrest.exceptions import APIError
 
 VEHICLE_TYPES = {'car', 'bike', 'scooter'}
@@ -214,8 +215,8 @@ def register_marketplace(app, public_database, user_database, new_supabase):
                 return render('home', shops=[], vehicles=[], marketplace_disabled=True, notice='The public marketplace is not enabled in this environment.'), 503
             if not session.get('shop_owner') or not session.get('access_token'):
                 return redirect(url_for('login'))
-            client = user_database()
             try:
+                client = user_database()
                 shop = try_owner_shop(client, session['shop_owner']['user_id'])
             except Exception:
                 return unavailable('dashboard', shop=None, vehicles=[], bookings=[])
@@ -467,12 +468,14 @@ def register_marketplace(app, public_database, user_database, new_supabase):
         try:
             outcome = client.rpc('shop_set_booking_status',
                                  {'booking_id': booking_id, 'requested_status': state}).execute().data
-            if outcome is False:
+            if outcome is True:
+                flash('Booking status updated.', 'success')
+            elif outcome is False:
                 flash('This booking is no longer available for that change.', 'error')
             else:
-                flash('Booking status updated.', 'success')
-        except APIError:
-            flash('The booking status could not be changed. Refresh and check its current status.', 'error')
+                flash('Could not confirm the change. Check the booking before trying again.', 'error')
+        except (APIError, HTTPError):
+            flash('Could not confirm the change. Check the booking before trying again.', 'error')
         return redirect(url_for('shop_dashboard'))
 
     @app.post('/shop/logout')

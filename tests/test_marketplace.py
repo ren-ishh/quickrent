@@ -10,6 +10,8 @@ os.environ.setdefault('SUPABASE_URL', 'https://example.supabase.co')
 os.environ.setdefault('SUPABASE_KEY', 'test-key-not-used')
 os.environ.setdefault('FLASK_SECRET_KEY', 'test-only-quickrent-session-key-012345')
 
+from httpx import ReadTimeout
+
 import app as quickrent
 from marketplace import coordinates, distance_km, shop_slug, vehicle_fields
 
@@ -211,6 +213,53 @@ class MarketplaceTests(unittest.TestCase):
             })
         self.assertEqual(valid.status_code,302)
         self.assertEqual(self.db.writes[0][1][1]['shop_id'],'shop-a')
+
+    def test_owner_status_requires_explicit_confirmation(self):
+        self.owner()
+        data = {'form_token': 'valid-form-token', 'action': 'accept'}
+        for outcome, message in (
+            (True, b'Booking status updated.'),
+            (False, b'This booking is no longer available for that change.'),
+            (None, b'Could not confirm the change.'),
+            (ReadTimeout('synthetic connection failure'), b'Could not confirm the change.'),
+        ):
+            with self.subTest(outcome=outcome), patch.object(quickrent, 'user_database', return_value=self.db):
+                self.db.rpc = MagicMock()
+                execute = self.db.rpc.return_value.execute
+                if isinstance(outcome, Exception):
+                    execute.side_effect = outcome
+                else:
+                    execute.return_value = SimpleNamespace(data=outcome)
+                response = self.client.post('/shop/bookings/booking-id/status', data=data, follow_redirects=True)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(message, response.data)
+                if outcome is not True:
+                    self.assertNotIn(b'Booking status updated.', response.data)
+                self.db.rpc.assert_called_once_with('shop_set_booking_status',
+                                                    {'booking_id': 'booking-id', 'requested_status': 'active'})
+
+    def test_review_requires_the_riders_own_completed_booking(self):
+        payload = {'booking_id': 'booking-id', 'rating': 5, 'comment': ' Great pickup '}
+        route = '/api/customer/review/submit'
+        self.owner()
+        with patch.object(quickrent, 'db', self.db), patch.object(quickrent, 'user_database', return_value=self.db):
+            self.assertEqual(self.client.post(route, json=payload).status_code, 401)
+        self.client = quickrent.app.test_client()
+        self.renter()
+        booking = self.db.data['bookings'][0]
+        with patch.object(quickrent, 'db', self.db), patch.object(quickrent, 'user_database') as writer:
+            self.assertEqual(self.client.post(route, json=payload).status_code, 404)
+            booking.update(status='completed', customer_id='another-rider')
+            self.assertEqual(self.client.post(route, json=payload).status_code, 404)
+            writer.assert_not_called()
+            booking['customer_id'] = 'rider-id'
+            r = self.client.post(route, json=dict(payload, vehicle_id='ignored-client-vehicle'))
+            self.assertEqual(r.status_code, 200)
+            writer.return_value.table.assert_called_once_with('reviews')
+            writer.return_value.table.return_value.insert.assert_called_once_with({
+                'customer_id': 'rider-id', 'vehicle_id': 'near', 'booking_id': 'booking-id',
+                'rating': 5, 'comment': 'Great pickup',
+            })
 
     def test_managed_booking_uses_atomic_rpc_and_never_uses_browser_price(self):
         self.renter()
