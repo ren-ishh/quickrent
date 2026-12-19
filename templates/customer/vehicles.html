@@ -707,7 +707,8 @@
       <small class="route-attribution">Optional search shares approximate pickup coordinates with OpenStreetMap’s Overpass service.</small>
     </div>
 
-    <div id="bkErr"></div>
+    <div id="bkErr" role="alert"></div>
+    <a id="bkCheckBookings" class="location-action" href="{{ url_for('customer_bookings') }}" hidden>Check My Bookings</a>
     </section>
   </div>
 
@@ -752,6 +753,7 @@ let dropoffMarker = null;
 let selectedVehicle = null;
 let currentDistanceKm = null;
 let currentDurationMinutes = null;
+let bookingSubmission = "ready";
 
 function pinHTML(v, selected) {
   const icon = {
@@ -872,7 +874,7 @@ function greatCircleKm(a, b) {
   const radians = degrees => degrees * Math.PI / 180;
   const dLat = radians(b.lat - a.lat), dLng = radians(b.lng - a.lng);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, h))));
 }
 
 async function calculateRouteDistance(useRoutingProvider = false) {
@@ -891,10 +893,12 @@ async function calculateRouteDistance(useRoutingProvider = false) {
     finally { clearTimeout(timeout); }
     if (!response.ok) throw new Error('Routing service unavailable');
     const data = await response.json();
-    if (data.code !== 'Ok' || !data.routes || !data.routes[0]) throw new Error('No driving route found');
-    distanceKm = data.routes[0].distance / 1000;
-    durationMinutes = Math.round(data.routes[0].duration / 60);
-    geometry = data.routes[0].geometry;
+    const route = data.routes?.[0];
+    if (data.code !== 'Ok' || !route || !Number.isFinite(route.distance) || route.distance < 0
+        || !Number.isFinite(route.duration) || route.duration < 0) throw new Error('No usable driving route found');
+    distanceKm = route.distance / 1000;
+    durationMinutes = Math.round(route.duration / 60);
+    if (route.geometry?.type === 'LineString' && Array.isArray(route.geometry.coordinates)) geometry = route.geometry;
     source = 'Road distance estimate';
   } catch (_) {
     source = 'Straight-line estimate (driving route unavailable)';
@@ -1061,6 +1065,15 @@ const SVG = {
 };
 
 function bkOpen(id, name, rate, type) {
+  if (bookingSubmission === 'sending' || bookingSubmission === 'saved') return;
+  if (bookingSubmission === 'check') {
+    document.getElementById('bkOverlay').classList.add('show');
+    document.getElementById('bkSheet').classList.add('show');
+    document.body.style.overflow = 'hidden';
+    bkShowStep('booking');
+    document.getElementById('bkCheckBookings').focus();
+    return;
+  }
   if (selId !== String(id)) {
     [pickupMarker, dropoffMarker, routeLine].filter(Boolean).forEach(layer => map.removeLayer(layer));
     pickupPoint = dropoffPoint = pickupMarker = dropoffMarker = routeLine = null;
@@ -1121,8 +1134,9 @@ function bkShowStep(step) {
   document.getElementById('bkBack').hidden = details;
   const button = document.getElementById('bkConfirm');
   const unavailable = selectedVehicle?.status && selectedVehicle.status !== 'available';
-  button.disabled = Boolean(unavailable);
+  button.disabled = Boolean(unavailable) || bookingSubmission !== 'ready';
   button.textContent = unavailable ? 'Currently unavailable' : details ? 'Proceed to booking' : 'Confirm rental';
+  if (!details && bookingSubmission === 'check') button.textContent = 'Check My Bookings first';
   document.getElementById('bkBody').scrollTop = 0;
 }
 
@@ -1195,6 +1209,7 @@ function calcFare() {
 }
 
 async function bkSubmit() {
+  if (bookingSubmission !== 'ready') return;
   const start = document.getElementById('bkStart').value;
   const end   = document.getElementById('bkEnd').value;
   const errEl = document.getElementById('bkErr');
@@ -1204,12 +1219,13 @@ async function bkSubmit() {
   const days = Math.ceil((new Date(end) - new Date(start)) / 86400000);
   if (days <= 0) { errEl.textContent = 'Return must be after pick-up date.'; errEl.style.display = 'block'; return; }
   if (!pickupPoint || !dropoffPoint) { errEl.textContent = 'Choose both pickup and drop-off points, on the map or with coordinates.'; errEl.style.display = 'block'; return; }
-  if (currentDistanceKm === null) await calculateRouteDistance();
-
   const btn = document.getElementById('bkConfirm');
-  btn.disabled = true; btn.textContent = 'Booking…';
+  const checkBookings = document.getElementById('bkCheckBookings');
+  bookingSubmission = 'sending';
+  btn.disabled = true; btn.textContent = 'Sending request…';
 
   try {
+    if (currentDistanceKm === null) await calculateRouteDistance();
     const res  = await fetch('/api/customer/bookings/create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1222,20 +1238,36 @@ async function bkSubmit() {
         distance_km: currentDistanceKm, estimated_duration_minutes: currentDurationMinutes
       })
     });
+    if (res.status >= 500) throw new Error('Booking response uncertain');
     const data = await res.json();
-    if (data.success) {
+    if (res.ok && data.success === true) {
+      bookingSubmission = 'saved';
       bkClose();
       toast('Booking requested · ' + data.booking_ref, 'success');
-      setTimeout(() => location.href = '/customer/bookings', 2000);
-    } else {
-      errEl.textContent = data.error || 'Booking failed. Please try again.';
+      setTimeout(() => location.assign(checkBookings.href), 1000);
+    } else if (res.status === 401) {
+      bookingSubmission = 'check';
+      errEl.textContent = 'Your session ended. Sign in from My Bookings before trying again.';
       errEl.style.display = 'block';
-      btn.disabled = false; btn.textContent = 'Confirm Rental';
+      bkShowStep('booking');
+      checkBookings.hidden = false;
+      btn.textContent = 'Sign-in needed';
+    } else if (data.success === false) {
+      bookingSubmission = 'ready';
+      errEl.textContent = data.error || 'The request was not accepted. Check the details and try again.';
+      errEl.style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Confirm rental';
+    } else {
+      throw new Error('Booking response uncertain');
     }
   } catch {
-    errEl.textContent = 'Network error. Please try again.';
+    bookingSubmission = 'check';
+    errEl.textContent = 'We couldn’t confirm whether your request was saved. Check My Bookings before trying again.';
     errEl.style.display = 'block';
-    btn.disabled = false; btn.textContent = 'Confirm Rental';
+    bkShowStep('booking');
+    checkBookings.hidden = false;
+    btn.disabled = true;
+    btn.textContent = 'Check My Bookings first';
   }
 }
 
