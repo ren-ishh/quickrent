@@ -3,72 +3,75 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>QuickRent — {{ "Customer sign-in" if customer_entry else "Sign in" }}</title>
+  <title>QuickRent · {{ "Rider sign-in" if customer_entry else "Shop and staff sign-in" }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
-  <script>(function(){const t=localStorage.getItem('qr-theme')||'light';document.documentElement.classList.add(t);})();</script>
   {% include 'components/pwa_head.html' %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/brand.css') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/brand.css') }}"/>
+  <script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>
+  <script>try { if (localStorage.getItem('qr-theme') === 'dark') document.documentElement.classList.add('dark'); } catch (_) {}</script>
 </head>
-<body class="auth-page auth-page--admin">
-
-  <div class="auth-shell">
-
-    <div class="auth-heading">
-      <img class="qr-brand-mark" src="{{ url_for('static', filename='pwa/quickrent.svg') }}" width="56" height="56" alt="" />
-      <h1>QuickRent</h1>
-      <p>{{ "Sign in to view your bookings" if customer_entry else "Sign in to your QuickRent account" }}</p>
-    </div>
-
-    <section class="auth-card">
-      {% for category, message in get_flashed_messages(with_categories=true) %}
-        <p class="auth-message auth-message--success" role="status">{{ message }}</p>
-      {% endfor %}
-
-      {% if error %}
-      <div class="auth-error" role="alert">
-        {{ error }}
+<body class="auth-page qr-entry">
+  <main class="qr-entry-grid">
+    <aside class="qr-entry-note" aria-label="What you can do with QuickRent">
+      <p class="qr-entry-kicker">Drive local</p>
+      <h2>Local rentals, with fewer surprises.</h2>
+      <p>See the shop, the daily price, and feedback from riders who completed a rental.</p>
+      <a href="{{ url_for('marketplace') }}">Explore vehicles without an account <span aria-hidden="true">→</span></a>
+    </aside>
+    <div class="auth-shell">
+      <div class="auth-heading">
+        <a href="{{ url_for('marketplace') }}" class="qr-entry-logo" aria-label="QuickRent home">
+          <img class="qr-brand-mark" src="{{ url_for('static', filename='pwa/quickrent.svg') }}" width="56" height="56" alt=""/>
+        </a>
+        <h1>{{ 'Rider sign-in' if customer_entry else 'Shop and staff sign-in' }}</h1>
+        <p>{{ 'Pick up where you left off with your bookings.' if customer_entry else 'Manage your storefront, vehicles and incoming bookings.' }}</p>
       </div>
-      {% endif %}
 
-      <form class="auth-form" method="POST" action="{{ url_for('customer_login' if customer_entry else 'login') }}">
+      <section class="auth-card" aria-label="Sign-in form">
+        <nav class="qr-role-nav" aria-label="Sign-in options">
+          <a href="{{ url_for('customer_login') }}" {% if customer_entry %}aria-current="page"{% endif %}>Riders</a>
+          <a href="{{ url_for('login') }}" {% if not customer_entry %}aria-current="page"{% endif %}>Shops &amp; staff</a>
+        </nav>
 
-        <input type="hidden" name="form_token" value="{{ form_token }}"/>
-        <div class="auth-field">
-          <label for="email">Email address</label>
-          <input id="email" name="email" type="email"
-                 placeholder="you@email.com" value="{{ email }}" required autocapitalize="none"
-                 class="auth-input" autocomplete="username"/>
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+        <p class="auth-message auth-message--success" role="status">{{ message }}</p>
+        {% endfor %}
+        {% if error %}<div class="auth-error" role="alert">{{ error }}</div>{% endif %}
+
+        <form class="auth-form" method="POST" action="{{ url_for('customer_login' if customer_entry else 'login') }}"
+              data-auth-form data-progress="Signing in…">
+          <input type="hidden" name="form_token" value="{{ form_token }}"/>
+          <div class="auth-field">
+            <label for="email">Email address</label>
+            <input id="email" name="email" type="email" maxlength="254" required autocapitalize="none"
+                   placeholder="you@example.com" value="{{ email }}" class="auth-input" autocomplete="username"/>
+          </div>
+          <div class="auth-field">
+            <label for="password">Password</label>
+            <div class="qr-password-field">
+              <input id="password" name="password" type="password" required
+                     class="auth-input" autocomplete="current-password"/>
+              <button type="button" data-password-toggle aria-controls="password" aria-label="Show password"
+                      aria-pressed="false" hidden>Show</button>
+            </div>
+          </div>
+          <button type="submit" class="auth-submit">Sign in</button>
+        </form>
+        <details class="qr-sign-in-help">
+          <summary>Trouble signing in?</summary>
+          <p>Use the email you registered with. If you just registered, confirm your email first and check spam if the link isn’t in your inbox.</p>
+        </details>
+        <div class="qr-entry-links">
+          {% if customer_entry %}
+          <a href="{{ url_for('customer_register') }}">Create a rider account</a>
+          {% else %}
+          <a href="{{ url_for('shop_register') }}">Register a rental shop</a>
+          {% endif %}
+          <a href="{{ url_for('marketplace') }}">Browse without signing in</a>
         </div>
-
-        <div class="auth-field auth-field--last">
-          <label for="password">Password</label>
-          <input id="password" name="password" type="password"
-                 placeholder="Enter your password" required
-                 class="auth-input" autocomplete="current-password"/>
-        </div>
-
-        <button type="submit"
-                class="auth-submit">
-          Sign In
-        </button>
-
-        <p class="auth-switch">Don't have an account? <a href="{{ url_for('customer_register') }}">Sign up here</a></p>
-
-      </form>
-      {% if customer_entry %}
-      <p class="auth-switch">Staff sign-in: <a href="{{ url_for('login') }}">Open staff login</a></p>
-      {% else %}
-      <p class="auth-switch">Renting a vehicle? <a href="{{ url_for('customer_login') }}">Open customer login</a></p>
-      {% endif %}
-
-      <p class="auth-switch">Run a rental shop? <a href="{{ url_for('shop_register') }}">Register your shop</a></p>
-    </section>
-
-    <p class="auth-footer">© 2026 QuickRent</p>
-
-  </div>
-
-  <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
+      </section>
+    </div>
+  </main>
 </body>
 </html>

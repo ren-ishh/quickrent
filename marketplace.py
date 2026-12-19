@@ -150,6 +150,44 @@ def decorate_ratings(db, shops, vehicles):
             row['rating_count'] = summary.get('rating_count', 0)
 
 
+DISCOVERY_SORTS = {
+    'nearby': 'Nearest first (when location is set)',
+    'price_low': 'Price: low to high',
+    'price_high': 'Price: high to low',
+    'rating': 'Highest verified rating',
+}
+
+def search_key(value):
+    return ''.join(char for char in unicodedata.normalize('NFKD', str(value or '').casefold())
+                   if not unicodedata.combining(char))
+
+def budget_filter(raw):
+    if not raw or len(raw) > 12:
+        return None
+    try:
+        amount = Decimal(raw)
+        if amount.is_finite() and Decimal('1') <= amount <= Decimal('1000000'):
+            return amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    except InvalidOperation:
+        pass
+    return None
+
+def order_catalog(vehicles, mode):
+    def name(row):
+        return search_key(row['name']), str(row['id'])
+
+    if mode == 'price_low':
+        vehicles.sort(key=lambda row: (float(row['daily_rate']), *name(row)))
+    elif mode == 'price_high':
+        vehicles.sort(key=lambda row: (-float(row['daily_rate']), *name(row)))
+    elif mode == 'rating':
+        vehicles.sort(key=lambda row: (row['rating_avg'] is None, -float(row['rating_avg'] or 0),
+                                       -row['rating_count'], *name(row)))
+    else:
+        vehicles.sort(key=lambda row: (row['distance_km'] is None,
+                                       row['distance_km'] if row['distance_km'] is not None else 0, *name(row)))
+
+
 def register_marketplace(app, public_database, user_database, new_supabase):
     def mk_token():
         return session.setdefault('marketplace_form_token', token_urlsafe(24))
@@ -189,16 +227,27 @@ def register_marketplace(app, public_database, user_database, new_supabase):
         kind = request.args.get('type', 'all')
         kind = kind if kind in VEHICLE_TYPES else 'all'
         city = request.args.get('city', '').strip()[:80]
+        keyword = request.args.get('q', '').strip()[:80]
+        terms = search_key(keyword).split()
+        budget = budget_filter(request.args.get('max_rate', '').strip())
+        sort = request.args.get('sort', 'nearby')
+        if sort not in DISCOVERY_SORTS:
+            sort = 'nearby'
         location = None
         try:
             location = coordinates({'latitude': request.args.get('lat'), 'longitude': request.args.get('lng')})
             if location == (None, None):
                 location = None
+            else:
+                # Browse URLs only retain approximate location; pickup data uses the booking flow.
+                location = tuple(round(point, 2) for point in location)
         except ValueError:
             # A malformed search coordinate should not erase the catalog.
             pass
         ctx = {'kind': kind, 'type_filter': kind, 'city': city, 'lat': location[0] if location else None,
-               'lng': location[1] if location else None}
+               'lng': location[1] if location else None, 'keyword': keyword,
+               'budget': format(budget.normalize(), 'f') if budget is not None else '',
+               'sort': sort, 'sorts': DISCOVERY_SORTS}
         if not app.config['MARKETPLACE_ENABLED']:
             return render('home', shops=[], vehicles=[], marketplace_disabled=True,
                           notice='The public marketplace is not enabled here yet. Existing riders can still sign in.', **ctx)
@@ -206,14 +255,28 @@ def register_marketplace(app, public_database, user_database, new_supabase):
             db = public_database()
             shops = db.table('shop_profiles').select(SHOP_FIELDS).eq('is_published', True).order('name').limit(150).execute().data or []
             if city:
-                shops = [shop for shop in shops if city.casefold() in shop['city'].casefold()]
+                shops = [shop for shop in shops if search_key(city) in search_key(shop['city'])]
             by_id = {str(shop['id']): shop for shop in shops}
             vehicles = []
             if by_id:
                 q = db.table('marketplace_vehicles').select(PUBLIC_VEHICLE_FIELDS).eq('status', 'available').in_('shop_id', list(by_id))
                 if kind != 'all':
                     q = q.eq('type', kind)
+                if budget is not None:
+                    q = q.lte('daily_rate', str(budget))
+                if sort in ('price_low', 'price_high'):
+                    q = q.order('daily_rate', desc=sort == 'price_high')
                 vehicles = q.order('name').limit(250).execute().data or []
+            if terms:
+                def matching_vehicle(row):
+                    shop = by_id[str(row['shop_id'])]
+                    fields = [row.get('name'), row.get('brand'), row.get('type'), shop.get('name'), shop.get('city')]
+                    haystack = ' '.join(search_key(field) for field in fields)
+                    return all(term in haystack for term in terms)
+                vehicles = [row for row in vehicles if matching_vehicle(row)]
+                shown_shop_ids = {str(row['shop_id']) for row in vehicles}
+                shops = [shop for shop in shops if str(shop['id']) in shown_shop_ids
+                         or all(term in search_key(f"{shop['name']} {shop['city']}") for term in terms)]
             decorate_ratings(db, shops, vehicles)
             for vehicle in vehicles:
                 shop = by_id[str(vehicle['shop_id'])]
@@ -225,7 +288,7 @@ def register_marketplace(app, public_database, user_database, new_supabase):
                         lat, lng = shop.get('latitude'), shop.get('longitude')
                     if lat is not None and lng is not None:
                         vehicle['distance_km'] = round(distance_km(location, (float(lat), float(lng))), 1)
-            vehicles.sort(key=lambda row: (row['distance_km'] is None, row['distance_km'] or 0, row['name'].casefold()))
+            order_catalog(vehicles, sort)
             return render('home', shops=shops, vehicles=vehicles, **ctx)
         except APIError as exc:
             if exc.code in MISSING_MARKETPLACE:

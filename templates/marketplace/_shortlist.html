@@ -1,0 +1,38 @@
+{% macro vehicle_actions(vehicle) -%}
+{% if vehicle.id %}
+<div class="market-card-foot" data-shortlist-actions hidden>
+  <button type="button" class="market-button market-button-small market-secondary"
+          data-save-vehicle="{{ url_for('public_vehicle', vehicle_id=vehicle.id) }}"
+          data-vehicle-name="{{ vehicle.name }}" aria-pressed="false">Save</button>
+  <button type="button" class="market-button market-button-small market-secondary"
+          data-share-url="{{ url_for('public_vehicle', vehicle_id=vehicle.id) }}"
+          data-share-title="{{ vehicle.name }}" aria-label="Share {{ vehicle.name }}">Share</button>
+  <span class="market-muted" data-shortlist-status role="status"></span>
+  <label data-manual-share hidden>Copy this public link
+    <input type="url" readonly>
+  </label>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro shop_share(shop) -%}
+<div class="market-card-foot" data-shortlist-actions hidden>
+  <button type="button" class="market-button market-button-small market-secondary"
+          data-share-url="{{ url_for('public_shop', slug=shop.slug) }}"
+          data-share-title="{{ shop.name }}" aria-label="Share {{ shop.name }}">Share shop</button>
+  <span class="market-muted" data-shortlist-status role="status"></span>
+  <label data-manual-share hidden>Copy this public link
+    <input type="url" readonly>
+  </label>
+</div>
+{%- endmacro %}
+
+{% macro shortlist_panel() -%}
+<details class="market-card" data-shortlist-panel hidden>
+  <summary><strong>Saved vehicles</strong> (<span data-shortlist-count>0</span>)</summary>
+  <p class="market-muted" data-shortlist-intro>Saved in this browser, not synced to an account.</p>
+  <p class="market-muted" data-shortlist-empty>Nothing saved yet. Use Save on a vehicle to find it here later.</p>
+  <ul data-shortlist-list></ul>
+  <p data-shortlist-status role="status"></p>
+</details>
+{%- endmacro %}

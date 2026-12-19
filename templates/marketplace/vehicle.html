@@ -1,5 +1,6 @@
 {% extends 'marketplace/base.html' %}
 {% from 'marketplace/_cards.html' import rating %}
+{% from 'marketplace/_shortlist.html' import vehicle_actions %}
 {% block title %}{{ vehicle.name }} · QuickRent{% endblock %}
 {% block content %}
 <section class="market-hero market-shop-hero">
@@ -23,6 +24,7 @@
     {% endif %}
   </div>
 </section>
+{{ vehicle_actions(vehicle) }}
 <section class="market-section" aria-labelledby="vehicle-reviews">
   <h2 id="vehicle-reviews">Verified reviews for this vehicle</h2>
   {% if reviews %}

@@ -9,6 +9,7 @@
   <script>(function(){const t=localStorage.getItem('qr-theme')||'light';document.documentElement.classList.add(t);})();</script>
   {% include 'components/pwa_head.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/brand.css') }}" />
+  <script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>
 </head>
 <body class="auth-page auth-page--register">
 
@@ -35,36 +36,43 @@
       </div>
       {% endif %}
 
-      <form class="auth-form auth-form--compact" method="POST" action="/customer/register">
+      <form class="auth-form auth-form--compact" method="POST" action="{{ url_for('customer_register') }}" data-auth-form data-progress="Creating account…">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
 
         <div class="auth-field">
           <label for="register-name">Full name</label>
-          <input id="register-name" name="name" type="text" required placeholder="Rahul Kumar" autocomplete="name" class="auth-input"/>
+          <input id="register-name" name="name" maxlength="100" value="{{ entered.get('name', '') }}" type="text" required placeholder="Rahul Kumar" autocomplete="name" class="auth-input"/>
         </div>
 
         <div class="auth-field">
           <label for="register-email">Email address</label>
-          <input id="register-email" name="email" type="email" required placeholder="rahul@gmail.com" autocomplete="email" class="auth-input"/>
+          <input id="register-email" name="email" maxlength="254" value="{{ entered.get('email', '') }}" type="email" required placeholder="rahul@gmail.com" autocomplete="email" class="auth-input"/>
         </div>
 
         <div class="auth-field">
           <label for="register-phone">Phone number</label>
-          <input id="register-phone" name="phone" type="tel" placeholder="+91 98100 00000" autocomplete="tel" class="auth-input"/>
+          <input id="register-phone" name="phone" maxlength="32" value="{{ entered.get('phone', '') }}" type="tel" placeholder="+91 98100 00000" autocomplete="tel" class="auth-input"/>
         </div>
 
         <div class="auth-field">
           <label for="register-city">City</label>
-          <input id="register-city" name="city" type="text" placeholder="Delhi" autocomplete="address-level2" class="auth-input"/>
+          <input id="register-city" name="city" maxlength="80" value="{{ entered.get('city', '') }}" type="text" placeholder="Delhi" autocomplete="address-level2" class="auth-input"/>
         </div>
 
         <div class="auth-field">
           <label for="register-password">Password</label>
-          <input id="register-password" name="password" type="password" required placeholder="Minimum 8 characters" autocomplete="new-password" class="auth-input"/>
+          <div class="qr-password-field">
+          <input id="register-password" name="password" type="password" minlength="8" maxlength="128" required placeholder="Minimum 8 characters" autocomplete="new-password" class="auth-input"/>
+            <button type="button" data-password-toggle aria-controls="register-password" aria-label="Show password" aria-pressed="false" hidden>Show</button>
+          </div>
         </div>
 
         <div class="auth-field">
           <label for="register-confirm">Confirm password</label>
-          <input id="register-confirm" name="confirm" type="password" required placeholder="Repeat password" autocomplete="new-password" class="auth-input"/>
+          <div class="qr-password-field">
+          <input id="register-confirm" name="confirm" type="password" minlength="8" maxlength="128" required placeholder="Repeat password" autocomplete="new-password" class="auth-input"/>
+            <button type="button" data-password-toggle aria-controls="register-confirm" aria-label="Show password confirmation" aria-pressed="false" hidden>Show</button>
+          </div>
         </div>
 
         <button type="submit" class="auth-submit">

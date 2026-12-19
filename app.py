@@ -252,31 +252,36 @@ def logout():
 def customer_register():
     if 'customer' in session: return redirect(url_for('customer_dashboard'))
 
-    error, success = None, None
+    error, success, status, entered = None, None, 200, {}
+    form_token = session.setdefault('signup_form_token', token_urlsafe(24))
     if request.method == 'POST':
+        entered = {key: request.form.get(key, '').strip()[:limit] for key, limit in
+                   (('name', 100), ('email', 254), ('phone', 32), ('city', 80))}
+        submitted_token = request.form.get('form_token', '')
+        if not compare_digest(form_token.encode(), submitted_token.encode()):
+            return render_template('customer/register.html', error='Reload the form and try again.',
+                                   success=None, form_token=form_token, entered=entered), 400
         if not SUPABASE_SERVICE_ROLE_KEY:
             return render_template('customer/register.html', success=None,
-                                   error='New account registration is temporarily unavailable.'), 503
-        name     = request.form.get('name', '').strip()
-        email    = request.form.get('email', '').strip()
-        phone    = request.form.get('phone', '').strip()
-        city     = request.form.get('city', '').strip()
+                                   error='New account registration is temporarily unavailable.',
+                                   form_token=form_token, entered=entered), 503
+        name, email, phone, city = (entered[key] for key in ('name', 'email', 'phone', 'city'))
         password = request.form.get('password', '')
         confirm  = request.form.get('confirm', '')
 
         if not all([name, email, password, confirm]):
-            error = 'Name, email and password are required.'
+            error, status = 'Name, email and password are required.', 400
         elif password != confirm:
-            error = 'Passwords do not match.'
-        elif len(password) < 8:
-            error = 'Password must be at least 8 characters.'
+            error, status = 'Passwords do not match.', 400
+        elif not 8 <= len(password) <= 128:
+            error, status = 'Use a password between 8 and 128 characters.', 400
         else:
             try:
                 signup_client = new_supabase()
                 auth_response = signup_client.auth.sign_up({'email': email, 'password': password})
                 signed_up = auth_response.user
                 if not signed_up or getattr(signed_up, 'identities', None) == []:
-                    return render_template('customer/register.html', error=None, success=
+                    return render_template('customer/register.html', error=None, entered={}, form_token=form_token, success=
                         'If this email is eligible for registration, check your inbox for the confirmation link.')
                 user_id = signed_up.id
                 writer = signup_client if auth_response.session and not SUPABASE_SERVICE_ROLE_KEY else db
@@ -298,9 +303,11 @@ def customer_register():
                 if 'already registered' in error_msg or 'already exists' in error_msg:
                     error = 'An account with this email already exists.'
                 else:
-                    error = 'Registration failed. Please try again.'
+                    app.logger.exception('Rider registration did not complete')
+                    error, status = 'Registration could not be completed. Please try again.', 503
 
-    return render_template('customer/register.html', error=error, success=success)
+    return render_template('customer/register.html', error=error, success=success,
+                           form_token=form_token, entered={} if success else entered), status
 
 @app.route('/customer/logout')
 def customer_logout():

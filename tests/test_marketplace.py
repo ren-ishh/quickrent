@@ -30,6 +30,10 @@ class Query:
         self.filters.append(lambda row: str(row.get(key)) in {str(v) for v in values})
         return self
 
+    def lte(self, key, ceiling):
+        self.filters.append(lambda row: float(row.get(key, 0)) <= float(ceiling))
+        return self
+
     def order(self, *args, **kwargs):
         return self
 
@@ -122,6 +126,21 @@ class MarketplaceTests(unittest.TestCase):
             only = self.client.get('/?type=scooter')
             self.assertIn(b'Near City Scooter', only.data)
             self.assertNotIn(b'Far City Car', only.data)
+
+    def test_catalog_search_matches_keywords_and_honors_the_budget(self):
+        with patch.object(quickrent, 'public_database', return_value=self.db):
+            r = self.client.get('/?q=LOcal+scooter&max_rate=400&sort=price_low')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(b'Near City Scooter', r.data)
+        self.assertNotIn(b'Far City Car', r.data)
+        self.assertIn(b'value="400"', r.data)
+
+    def test_catalog_has_stable_price_and_verified_rating_sort(self):
+        with patch.object(quickrent, 'public_database', return_value=self.db):
+            expensive = self.client.get('/?sort=price_high')
+            rated = self.client.get('/?sort=rating&max_rate=NaN')
+        self.assertLess(expensive.data.index(b'Far City Car'), expensive.data.index(b'Near City Scooter'))
+        self.assertLess(rated.data.index(b'Near City Scooter'), rated.data.index(b'Far City Car'))
 
     def test_unpublished_shop_and_customer_identity_stay_private(self):
         with patch.object(quickrent, 'public_database', return_value=self.db):

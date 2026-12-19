@@ -1,8 +1,10 @@
 {% extends 'marketplace/base.html' %}
+{% from 'marketplace/_shortlist.html' import shop_share %}
 {% from 'marketplace/_cards.html' import vehicle_card, rating %}
 {% block title %}{{ shop.name }} · QuickRent{% endblock %}
 {% block content %}
 <section class="market-hero market-shop-hero"><div><a class="market-hero-link" href="{{ url_for('marketplace') }}">← Explore vehicles</a><p class="market-kicker">Local rental shop</p><h1>{{ shop.name }}</h1><p>{{ shop.description or 'Browse vehicles offered by this local rental shop.' }}</p>{% if shop.city or shop.address %}<p>{{ shop.address or '' }}{% if shop.city and shop.address %}, {% endif %}{{ shop.city or '' }}</p>{% endif %}{{ rating(shop.rating_avg|default(none), shop.rating_count|default(0)) }}</div></section>
+{{ shop_share(shop) }}
 <section aria-labelledby="shop-vehicles" class="market-section"><h2 id="shop-vehicles">Vehicles at this shop</h2>{% if vehicles %}<div class="market-grid">{% for v in vehicles %}{{ vehicle_card(v) }}{% endfor %}</div>{% else %}<p class="market-empty">No vehicles are currently listed.</p>{% endif %}</section>
 <section aria-labelledby="verified-reviews" class="market-section"><h2 id="verified-reviews">Verified reviews</h2><p class="market-muted">Only riders who completed a rental can leave verified feedback.</p>
 {% if reviews %}<div class="market-grid">{% for review in reviews %}<article class="market-card"><p class="market-rating"><span aria-hidden="true">★</span> {{ review.rating }} out of 5 <span class="market-muted">· Completed rental</span></p>{% if review.vehicle_name %}<h3>{{ review.vehicle_name }}</h3>{% endif %}{% if review.comment %}<p>{{ review.comment }}</p>{% endif %}{% if review.created_at %}<time class="market-muted" datetime="{{ review.created_at }}">{{ (review.created_at|string)[:10] }}</time>{% endif %}</article>{% endfor %}</div>{% else %}<p class="market-empty">No verified reviews yet.</p>{% endif %}</section>

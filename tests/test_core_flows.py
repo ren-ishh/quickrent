@@ -93,6 +93,33 @@ class QuickRentFlows(unittest.TestCase):
                 self.assertNotIn(b'not-repeated-back', r.data)
                 self.assertNotIn(b'provider detail', r.data)
 
+    def test_registration_requires_the_form_token_without_contacting_provider(self):
+        with patch.object(quickrent, 'new_supabase') as provider:
+            response = self.client.post('/customer/register', data={
+                'email': 'rider@example.test', 'password': 'do-not-return', 'confirm': 'do-not-return',
+            })
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b'rider@example.test', response.data)
+        self.assertNotIn(b'do-not-return', response.data)
+        provider.assert_not_called()
+
+    def test_registration_keeps_details_but_not_password_on_validation_error(self):
+        form = self.client.get('/customer/register').get_data(as_text=True)
+        token = re.search(r'name="form_token" value="([^"]+)"', form)[1]
+        with patch.object(quickrent, 'SUPABASE_SERVICE_ROLE_KEY', 'fake-service-key'), patch.object(
+            quickrent, 'new_supabase'
+        ) as provider:
+            response = self.client.post('/customer/register', data={
+                'form_token':token, 'name':'Test Rider', 'email':'rider@example.test',
+                'city':'Pune', 'password':'do-not-return', 'confirm':'not-the-same',
+            })
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(b'Passwords do not match.', response.data)
+        self.assertIn(b'value="Pune"', response.data)
+        self.assertNotIn(b'do-not-return', response.data)
+        self.assertNotIn(b'not-the-same', response.data)
+        provider.assert_not_called()
+
     def test_provider_outage_can_be_retried_without_losing_form(self):
         token = self.login_form()
         with patch.object(quickrent, 'new_supabase', side_effect=RuntimeError('test outage')), self.assertLogs(quickrent.app.logger, 'ERROR'):
