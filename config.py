@@ -1,11 +1,17 @@
 import os
+from secrets import token_urlsafe
 from dotenv import load_dotenv
 
 load_dotenv()
 
 SUPABASE_URL = os.environ.get('SUPABASE_URL')
 SUPABASE_KEY = os.environ.get('SUPABASE_KEY')
-FLASK_SECRET_KEY = os.environ.get('FLASK_SECRET_KEY', 'dev-fallback-key')
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY')
+FLASK_SECRET_KEY = os.environ.get('FLASK_SECRET_KEY')
+PRODUCTION = os.environ.get('QUICKRENT_ENV') == 'production' or bool(os.environ.get('VERCEL'))
+if PRODUCTION and len(FLASK_SECRET_KEY or '') < 32:
+    raise RuntimeError('Set a unique FLASK_SECRET_KEY of at least 32 characters for hosted QuickRent.')
+FLASK_SECRET_KEY = FLASK_SECRET_KEY or token_urlsafe(48)
 
 # Admin email — must match the user you created in Supabase Auth
 ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'admin@quickrent.in')

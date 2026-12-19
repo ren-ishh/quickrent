@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>QuickRent — Login</title>
+  <title>QuickRent — {{ "Customer sign-in" if customer_entry else "Sign in" }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
   <script>(function(){const t=localStorage.getItem('qr-theme')||'light';document.documentElement.classList.add(t);})();</script>
@@ -13,27 +13,28 @@
   <div class="auth-shell">
 
     <div class="auth-heading">
-      <div class="logo-mark logo-mark--login logo-mark--admin" aria-hidden="true">
+      <div class="logo-mark logo-mark--login {{ "logo-mark--customer" if customer_entry else "logo-mark--admin" }}" aria-hidden="true">
 <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 21h3a2 2 0 1 1 4 0h6a2 2 0 1 1 4 0h7v-4l-3-1-2.5-5h-9L11 16l-5 1v4z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </div>
       <h1>QuickRent</h1>
-      <p>Sign in to your QuickRent account</p>
+      <p>{{ "Sign in to view your bookings" if customer_entry else "Sign in to your QuickRent account" }}</p>
     </div>
 
     <section class="auth-card">
 
       {% if error %}
-      <div class="auth-error">
+      <div class="auth-error" role="alert">
         {{ error }}
       </div>
       {% endif %}
 
-      <form class="auth-form" method="POST" action="/login">
+      <form class="auth-form" method="POST" action="{{ url_for('customer_login' if customer_entry else 'login') }}">
 
+        <input type="hidden" name="form_token" value="{{ form_token }}"/>
         <div class="auth-field">
           <label for="email">Email address</label>
           <input id="email" name="email" type="email"
-                 placeholder="you@email.com" required
+                 placeholder="you@email.com" value="{{ email }}" required autocapitalize="none"
                  class="auth-input" autocomplete="username"/>
         </div>
 
@@ -49,9 +50,14 @@
           Sign In
         </button>
 
-        <p class="auth-switch">Don't have an account? <a href="/customer/register">Sign up here</a></p>
+        <p class="auth-switch">Don't have an account? <a href="{{ url_for('customer_register') }}">Sign up here</a></p>
 
       </form>
+      {% if customer_entry %}
+      <p class="auth-switch">Staff sign-in: <a href="{{ url_for('login') }}">Open staff login</a></p>
+      {% else %}
+      <p class="auth-switch">Renting a vehicle? <a href="{{ url_for('customer_login') }}">Open customer login</a></p>
+      {% endif %}
 
     </section>
 

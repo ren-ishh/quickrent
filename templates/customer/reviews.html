@@ -30,7 +30,7 @@
       {% if existing.review.comment %}<p class="text-sm mt-2" style="color:var(--text-secondary);">{{ existing.review.comment }}</p>{% endif %}
       <p class="text-xs mt-3" style="color:var(--text-muted);">Thanks for sharing your review.</p>
       {% else %}
-      <form class="review-form flex flex-col gap-3" data-booking-id="{{ booking.id }}" data-vehicle-id="{{ booking.vehicles.id if booking.vehicles else '' }}">
+      <form class="review-form flex flex-col gap-3" data-booking-id="{{ booking.id }}">
         <label class="text-xs font-semibold" style="color:var(--text-secondary);" for="rating-{{ loop.index }}">Rating</label>
         <select id="rating-{{ loop.index }}" name="rating" class="c-input w-full px-3" required><option value="5">5 — Excellent</option><option value="4">4 — Good</option><option value="3">3 — Okay</option><option value="2">2 — Poor</option><option value="1">1 — Bad</option></select>
         <label class="text-xs font-semibold" style="color:var(--text-secondary);" for="comment-{{ loop.index }}">Comment (optional)</label>
@@ -60,7 +60,7 @@ document.querySelectorAll('.review-form').forEach(form => form.addEventListener(
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   try {
-    const response = await fetch('/api/customer/review/submit', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({booking_id:form.dataset.bookingId, vehicle_id:form.dataset.vehicleId, rating:form.elements.rating.value, comment:form.elements.comment.value})});
+    const response = await fetch('/api/customer/review/submit', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({booking_id:form.dataset.bookingId, rating:Number(form.elements.rating.value), comment:form.elements.comment.value})});
     const result = await response.json();
     if (!response.ok || !result.success) throw new Error(result.error || 'Could not submit review.');
     location.reload();

@@ -628,8 +628,8 @@
     {% else %}
     <div class="vempty">
       <div class="vempty-icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></div>
-      <div class="vempty-title">No vehicles found</div>
-      <div class="vempty-sub">Try a different filter</div>
+      <div class="vempty-title">{{ "No vehicles to show" if catalog_message else "No vehicles found" }}</div>
+      <div class="vempty-sub" role="status">{{ catalog_message or "Try a different filter" }}</div>
     </div>
     {% endif %}
     {% if vehicles %}<div class="vehicle-search-empty" id="vehicleSearchEmpty" hidden>No vehicles match that search.</div>{% endif %}
@@ -1174,7 +1174,6 @@ async function bkSubmit() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         vehicle_id: selId, start_date: start, end_date: end,
-        total_amount: days * selRate,
         pickup_location: pickupPoint.label || pointLabel(pickupPoint),
         pickup_latitude: pickupPoint.lat, pickup_longitude: pickupPoint.lng,
         dropoff_location: dropoffPoint.label || pointLabel(dropoffPoint),
@@ -1185,7 +1184,7 @@ async function bkSubmit() {
     const data = await res.json();
     if (data.success) {
       bkClose();
-      toast('Booking confirmed · ' + data.booking_ref, 'success');
+      toast('Booking requested · ' + data.booking_ref, 'success');
       setTimeout(() => location.href = '/customer/bookings', 2000);
     } else {
       errEl.textContent = data.error || 'Booking failed. Please try again.';
