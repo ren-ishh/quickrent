@@ -670,14 +670,26 @@
 
     <div class="location-tools">
       <div class="bk-section">Pickup and drop-off</div>
-      <label class="location-field"><span>Pickup point</span><input id="pickupLocation" type="text" readonly placeholder="Choose a point on the map"/></label>
-      <label class="location-field"><span>Drop-off point</span><input id="dropoffLocation" type="text" readonly placeholder="Choose a point on the map"/></label>
+      <label class="location-field"><span>Pickup point</span><input id="pickupLocation" type="text" readonly placeholder="Choose a point or enter coordinates"/></label>
+      <label class="location-field"><span>Drop-off point</span><input id="dropoffLocation" type="text" readonly placeholder="Choose a point or enter coordinates"/></label>
       <div class="location-actions">
         <button class="location-action" type="button" onclick="useCurrentPickup()">Use my location</button>
         <button class="location-action" type="button" onclick="chooseMapPoint('pickup')">Choose pickup</button>
         <button class="location-action" type="button" onclick="chooseMapPoint('dropoff')">Choose drop-off</button>
       </div>
-      <small class="route-attribution">Route estimate by OSRM · Map data © OpenStreetMap contributors</small>
+      <details id="manualRoute" class="location-tools">
+        <summary class="location-action">Enter coordinates manually</summary>
+        {% for key, title in [('pickup','Pickup'), ('dropoff','Drop-off')] %}
+        <fieldset><legend>{{ title }}</legend>
+          <label class="location-field"><span>Place name</span><input id="{{ key }}ManualName" maxlength="180" placeholder="Optional landmark"></label>
+          <label class="location-field"><span>Latitude</span><input id="{{ key }}ManualLat" type="number" step="any" min="-90" max="90" inputmode="decimal" placeholder="e.g. 18.52"></label>
+          <label class="location-field"><span>Longitude</span><input id="{{ key }}ManualLng" type="number" step="any" min="-180" max="180" inputmode="decimal" placeholder="e.g. 73.85"></label>
+          <button type="button" class="location-action" data-coordinate-kind="{{ key }}">Use {{ title|lower }} coordinates</button>
+        </fieldset>
+        {% endfor %}
+      </details>
+      <button type="button" id="roadEstimate" class="location-action" hidden>Get driving estimate from OSRM</button>
+      <small class="route-attribution">Driving estimate shares both points with OSRM. Map data © OpenStreetMap contributors.</small>
       <div id="routeSummary" aria-live="polite"></div>
     </div>
 
@@ -690,8 +702,9 @@
 
     <div id="nearbyShops">
       <div class="bk-section">Rental shops near pickup</div>
-      <div id="shopResults" class="shop-message" aria-live="polite">Choose your pickup location to find nearby rental shops.</div>
-      <small class="route-attribution">Shop listings from OpenStreetMap contributors</small>
+      <div id="shopResults" class="shop-message" aria-live="polite">Choose your pickup, then search if you want to see nearby shops.</div>
+      <button type="button" id="optionalNearShops" class="location-action" hidden>Find nearby rental shops</button>
+      <small class="route-attribution">Optional search shares approximate pickup coordinates with OpenStreetMap’s Overpass service.</small>
     </div>
 
     <div id="bkErr"></div>
@@ -798,7 +811,12 @@ function pointLabel(point) {
 }
 
 function chooseMapPoint(kind) {
-  if (!HAS_MAP) { toast('The map is unavailable. Try reloading to choose a point.', 'warn'); return; }
+  if (!HAS_MAP) {
+    const manual = document.getElementById('manualRoute');
+    manual.open = true;
+    document.getElementById(kind + 'ManualLat').focus();
+    return;
+  }
   routeSelectTarget = kind;
   document.getElementById('mapPickHint').textContent = `Tap the map to choose the ${kind} point`;
   document.getElementById('mapPickHint').hidden = false;
@@ -816,8 +834,12 @@ function setRoutePoint(kind, point, promptNext = true) {
     if (kind === 'pickup') pickupMarker = marker; else dropoffMarker = marker;
   }
   document.getElementById('mapPickHint').hidden = true;
-  if (kind === 'pickup') loadNearbyShops(point);
+  if (kind === 'pickup') {
+    document.getElementById('optionalNearShops').hidden = false;
+    document.getElementById('shopResults').textContent = 'Pickup selected. Search nearby shops only if you want to.';
+  }
   if (pickupPoint && dropoffPoint) {
+    document.getElementById('roadEstimate').hidden = false;
     calculateRouteDistance().then(() => {
       document.getElementById('bkOverlay').classList.add('show');
       document.getElementById('bkSheet').classList.add('show');
@@ -842,7 +864,7 @@ function useCurrentPickup() {
     setRoutePoint('pickup', point);
   }, () => {
     if (button) { button.disabled = false; button.textContent = 'Use my location'; }
-    toast('Could not read your location. Choose pickup on the map.', 'warn');
+    toast('Could not read your location. Choose pickup on the map or enter its coordinates.', 'warn');
   }, { enableHighAccuracy:false, maximumAge:300000, timeout:10000 });
 }
 
@@ -853,13 +875,15 @@ function greatCircleKm(a, b) {
   return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 }
 
-async function calculateRouteDistance() {
+async function calculateRouteDistance(useRoutingProvider = false) {
+  if (!pickupPoint || !dropoffPoint) return;
+  const from = pickupPoint, to = dropoffPoint;
   const summary = document.getElementById('routeSummary');
   summary.classList.add('show');
-  summary.textContent = 'Calculating driving distance…';
-  let distanceKm, durationMinutes, geometry, source = 'Road distance estimate';
-  try {
-    const coords = `${pickupPoint.lng},${pickupPoint.lat};${dropoffPoint.lng},${dropoffPoint.lat}`;
+  summary.textContent = useRoutingProvider ? 'Calculating driving distance…' : 'Estimating distance…';
+  let distanceKm = greatCircleKm(from, to), durationMinutes, geometry, source = 'Straight-line estimate';
+  if (useRoutingProvider) try {
+    const coords = `${from.lng},${from.lat};${to.lng},${to.lat}`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     let response;
@@ -871,10 +895,11 @@ async function calculateRouteDistance() {
     distanceKm = data.routes[0].distance / 1000;
     durationMinutes = Math.round(data.routes[0].duration / 60);
     geometry = data.routes[0].geometry;
+    source = 'Road distance estimate';
   } catch (_) {
-    distanceKm = greatCircleKm(pickupPoint, dropoffPoint);
     source = 'Straight-line estimate (driving route unavailable)';
   }
+  if (from !== pickupPoint || to !== dropoffPoint) return;
   currentDistanceKm = Number(distanceKm.toFixed(2));
   currentDurationMinutes = durationMinutes || null;
   if (HAS_MAP) {
@@ -1036,6 +1061,19 @@ const SVG = {
 };
 
 function bkOpen(id, name, rate, type) {
+  if (selId !== String(id)) {
+    [pickupMarker, dropoffMarker, routeLine].filter(Boolean).forEach(layer => map.removeLayer(layer));
+    pickupPoint = dropoffPoint = pickupMarker = dropoffMarker = routeLine = null;
+    currentDistanceKm = currentDurationMinutes = null;
+    routeSelectTarget = null;
+    for (const key of ['pickup','dropoff']) {
+      for (const suffix of ['Location','ManualName','ManualLat','ManualLng']) document.getElementById(key + suffix).value = '';
+    }
+    document.getElementById('roadEstimate').hidden = true;
+    document.getElementById('optionalNearShops').hidden = true;
+    document.getElementById('routeSummary').classList.remove('show');
+    document.getElementById('shopResults').textContent = 'Choose your pickup, then search if you want to see nearby shops.';
+  }
   selId = String(id); selRate = Number(rate);
   selectedVehicle = VEHICLES.find(v => String(v.id) === selId) || selectedVehicle;
 
@@ -1106,7 +1144,8 @@ async function loadNearbyShops(point) {
   clearTimeout(shopLookupTimer);
   const controller = new AbortController();
   shopLookupTimer = setTimeout(() => controller.abort(), 10000);
-  const query = `[out:json][timeout:8];(node(around:15000,${point.lat},${point.lng})[amenity=car_rental];way(around:15000,${point.lat},${point.lng})[amenity=car_rental];node(around:15000,${point.lat},${point.lng})[shop~"car|motorcycle|scooter"];way(around:15000,${point.lat},${point.lng})[shop~"car|motorcycle|scooter"];);out center tags;`;
+  const approximate = {lat: Number(point.lat.toFixed(2)), lng: Number(point.lng.toFixed(2))};
+  const query = `[out:json][timeout:8];(node(around:15000,${approximate.lat},${approximate.lng})[amenity=car_rental];way(around:15000,${approximate.lat},${approximate.lng})[amenity=car_rental];node(around:15000,${approximate.lat},${approximate.lng})[shop~"car|motorcycle|scooter"];way(around:15000,${approximate.lat},${approximate.lng})[shop~"car|motorcycle|scooter"];);out center tags;`;
   try {
     const response = await fetch('https://overpass-api.de/api/interpreter', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'}, body:'data='+encodeURIComponent(query), signal:controller.signal });
     if (!response.ok) throw new Error('Search unavailable');
@@ -1164,7 +1203,7 @@ async function bkSubmit() {
   if (!start || !end) { errEl.textContent = 'Select pick-up and return dates.'; errEl.style.display = 'block'; return; }
   const days = Math.ceil((new Date(end) - new Date(start)) / 86400000);
   if (days <= 0) { errEl.textContent = 'Return must be after pick-up date.'; errEl.style.display = 'block'; return; }
-  if (!pickupPoint || !dropoffPoint) { errEl.textContent = 'Choose both pickup and drop-off points on the map.'; errEl.style.display = 'block'; return; }
+  if (!pickupPoint || !dropoffPoint) { errEl.textContent = 'Choose both pickup and drop-off points, on the map or with coordinates.'; errEl.style.display = 'block'; return; }
   if (currentDistanceKm === null) await calculateRouteDistance();
 
   const btn = document.getElementById('bkConfirm');
@@ -1229,16 +1268,36 @@ window.selectNearbyShop = selectNearbyShop;
 window.bkClose = bkClose;
 window.bkSubmit = bkSubmit;
 window.calcFare = calcFare;
+document.getElementById('roadEstimate').addEventListener('click', () => calculateRouteDistance(true));
+document.getElementById('optionalNearShops').addEventListener('click', () => {
+  if (pickupPoint) loadNearbyShops(pickupPoint);
+});
+document.querySelectorAll('[data-coordinate-kind]').forEach(button => {
+  button.addEventListener('click', () => {
+    const kind = button.dataset.coordinateKind;
+    const latText = document.getElementById(kind + 'ManualLat').value.trim();
+    const lngText = document.getElementById(kind + 'ManualLng').value.trim();
+    const lat = Number(latText), lng = Number(lngText);
+    if (!latText || !lngText || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+        lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      const error = document.getElementById('bkErr');
+      error.textContent = 'Enter valid latitude and longitude.';
+      error.style.display = 'block';
+      return;
+    }
+    document.getElementById('bkErr').style.display = 'none';
+    const label = document.getElementById(kind + 'ManualName').value.trim();
+    setRoutePoint(kind, {lat, lng, label}, false);
+  });
+});
+if (FOCUS_VEHICLE) {
+  const vehicle = VEHICLES.find(row => String(row.id) === FOCUS_VEHICLE && row.status === 'available');
+  if (vehicle) bkOpen(vehicle.id, vehicle.name, vehicle.daily_rate, vehicle.type);
+}
 });
 </script>
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/navigation.js') }}" defer>
-if (FOCUS_VEHICLE) {
-  window.addEventListener('DOMContentLoaded', () => {
-    const vehicle = VEHICLES.find(row => String(row.id) === FOCUS_VEHICLE && row.status === 'available');
-    if (vehicle) bkOpen(vehicle.id, vehicle.name, vehicle.daily_rate, vehicle.type);
-  });
-}
 </script>
 </body>
 </html>
