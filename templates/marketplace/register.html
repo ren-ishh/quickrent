@@ -1,0 +1,24 @@
+{% extends 'marketplace/base.html' %}
+{% from 'marketplace/_cards.html' import feedback, coordinates %}
+{% block title %}Register a shop · QuickRent{% endblock %}
+{% block content %}
+{% set v=values|default({}) %}
+<div class="market-page-title"><p class="market-kicker">For rental shops</p><h1>Open your storefront</h1><p>Help riders find your shop, see available vehicles and book directly.</p></div>
+{% if marketplace_disabled %}{{ feedback(error, errors) }}{% elif success %}<div class="market-card" role="status"><p>{{ success }}</p><a href="{{ url_for('login') }}">Go to sign-in</a></div>{% else %}
+<form class="market-card market-form" action="{{ url_for('shop_register') }}" method="post">
+<input type="hidden" name="form_token" value="{{ form_token|default(csrf_token|default('')) }}">
+{{ feedback(error, errors) }}
+<fieldset><legend>Your account</legend><div class="market-fields">
+<label>Full name <input name="name" autocomplete="name" maxlength="100" required value="{{ v.name or '' }}"></label>
+<label>Email <input name="email" type="email" autocomplete="email" maxlength="254" required value="{{ v.email or '' }}"></label>
+<label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+<label>Repeat password <input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label></div></fieldset>
+<fieldset><legend>Public storefront</legend><div class="market-fields">
+<label>Shop name <input name="shop_name" autocomplete="organization" maxlength="100" required value="{{ v.shop_name or '' }}"></label>
+<label>City <input name="city" autocomplete="address-level2" maxlength="80" required value="{{ v.city or '' }}"></label>
+<label class="market-span">Shop address <input name="address" autocomplete="street-address" maxlength="180" required value="{{ v.address or '' }}"></label>
+<label class="market-span">About your shop <textarea name="description" rows="3" maxlength="500">{{ v.description or '' }}</textarea></label>
+</div><p class="market-muted">Use your shop’s public pickup location, not a private address.</p>{{ coordinates(v, true) }}</fieldset>
+<button class="market-button" type="submit">Create storefront</button><a href="{{ url_for('login') }}">Already registered? Sign in</a>
+</form>{% endif %}
+{% endblock %}

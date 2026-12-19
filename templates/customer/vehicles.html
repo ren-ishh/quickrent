@@ -485,6 +485,7 @@
   .toast.success { background: #15803d; }
   .toast.warn    { background: #b45309; }
   </style>
+  {% include 'components/pwa_head.html' %}
 </head>
 <body>
 
@@ -710,6 +711,7 @@
 window.addEventListener('DOMContentLoaded', function initVehicleMap() {
 /* ═══ DATA ═══ */
 const VEHICLES = {{ vehicles | tojson }};
+const FOCUS_VEHICLE = {{ focus_vehicle|default(none) | tojson }};
 
 /* ═══ MAP ═══ */
 const DEFAULT = [20.5937, 78.9629];
@@ -1230,6 +1232,13 @@ window.calcFare = calcFare;
 });
 </script>
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/navigation.js') }}" defer>
+if (FOCUS_VEHICLE) {
+  window.addEventListener('DOMContentLoaded', () => {
+    const vehicle = VEHICLES.find(row => String(row.id) === FOCUS_VEHICLE && row.status === 'available');
+    if (vehicle) bkOpen(vehicle.id, vehicle.name, vehicle.daily_rate, vehicle.type);
+  });
+}
+</script>
 </body>
 </html>

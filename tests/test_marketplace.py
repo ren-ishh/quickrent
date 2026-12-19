@@ -1,0 +1,233 @@
+import os
+import re
+import time
+import unittest
+from datetime import date, timedelta
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+os.environ.setdefault('SUPABASE_URL', 'https://example.supabase.co')
+os.environ.setdefault('SUPABASE_KEY', 'test-key-not-used')
+os.environ.setdefault('FLASK_SECRET_KEY', 'test-only-quickrent-session-key-012345')
+
+import app as quickrent
+from marketplace import coordinates, distance_km, shop_slug, vehicle_fields
+
+
+class Query:
+    def __init__(self, db, table):
+        self.db, self.table = db, table
+        self.filters, self.cap, self.action = [], None, None
+
+    def select(self, *args):
+        return self
+
+    def eq(self, key, value):
+        self.filters.append(lambda row: str(row.get(key)) == str(value))
+        return self
+
+    def in_(self, key, values):
+        self.filters.append(lambda row: str(row.get(key)) in {str(v) for v in values})
+        return self
+
+    def order(self, *args, **kwargs):
+        return self
+
+    def limit(self, cap):
+        self.cap = cap
+        return self
+
+    def insert(self, data):
+        self.action = ('insert', data)
+        return self
+
+    def update(self, data):
+        self.action = ('update', data)
+        return self
+
+    def execute(self):
+        rows = [dict(row) for row in self.db.data.get(self.table, [])
+                if all(f(row) for f in self.filters)]
+        if self.action:
+            self.db.writes.append((self.table, self.action, rows))
+            return SimpleNamespace(data=rows)
+        return SimpleNamespace(data=rows[:self.cap])
+
+
+class DemoDB:
+    def __init__(self):
+        self.writes = []
+        self.data = {
+            'shop_profiles': [
+                {'id':'shop-a','owner_id':'owner-a','slug':'local-garage','name':'Local Garage','city':'Pune',
+                 'address':'Public Shop Street','description':'Owned by a local shop','latitude':18.52,
+                 'longitude':73.85,'is_published':True},
+                {'id':'shop-b','owner_id':'owner-b','slug':'private-shop','name':'Private Shop','city':'Pune',
+                 'address':'Not public','is_published':False},
+            ],
+            'marketplace_vehicles': [
+                {'id':'far','shop_id':'shop-a','name':'Far City Car','type':'car','status':'available',
+                 'daily_rate':700,'latitude':19.08,'longitude':72.87},
+                {'id':'near','shop_id':'shop-a','name':'Near City Scooter','type':'scooter','status':'available',
+                 'daily_rate':300, 'latitude':18.52,'longitude':73.85},
+            ],
+            'vehicles': [
+                {'id':'near','shop_id':'shop-a','name':'Near City Scooter','type':'scooter','status':'available',
+                 'daily_rate':300},
+                {'id':'out-of-scope','shop_id':'shop-b','name':'Other Fleet','type':'car','status':'available',
+                 'daily_rate':700},
+            ],
+            'marketplace_shop_ratings':[{'shop_id':'shop-a','rating_avg':4.8,'rating_count':32}],
+            'marketplace_vehicle_ratings':[{'shop_id':'shop-a','vehicle_id':'near','rating_avg':5,'rating_count':2}],
+            'verified_rental_reviews':[{'shop_id':'shop-a','vehicle_id':'near','rating':5,
+                                       'comment':'Clear pickup instructions.','verified_at':'2026-12-18T00:00:00Z',
+                                       'customer_id':'DO-NOT-SEND'}],
+            'bookings': [
+                {'id':'booking-id','customer_id':'rider-id','vehicle_id':'near','booking_ref':'BK-TEST',
+                 'start_date':'2026-12-20','end_date':'2026-12-21','status':'pending',
+                 'payment_status':'pending','total_amount':300,'pickup_location':'Train station'},
+            ],
+        }
+
+    def table(self, table):
+        return Query(self, table)
+
+
+class MarketplaceTests(unittest.TestCase):
+    def setUp(self):
+        quickrent.app.config.update(TESTING=True, SESSION_COOKIE_SECURE=False)
+        self.client = quickrent.app.test_client()
+        self.db = DemoDB()
+
+    def owner(self):
+        with self.client.session_transaction() as sess:
+            sess['shop_owner'] = {'user_id':'owner-a'}
+            sess['access_token'] = 'owner-jwt'
+            sess['auth_expires'] = int(time.time()) + 300
+            sess['marketplace_form_token'] = 'valid-form-token'
+
+    def renter(self):
+        with self.client.session_transaction() as sess:
+            sess['customer'] = {'id':'rider-id','name':'Sample','email':'sample@example.test'}
+            sess['access_token'] = 'rider-jwt'
+            sess['auth_expires'] = int(time.time()) + 300
+
+    def test_marketplace_sorts_nearby_and_uses_verified_aggregate(self):
+        with patch.object(quickrent, 'public_database', return_value=self.db):
+            r = self.client.get('/?city=Pune&lat=18.52&lng=73.85')
+            self.assertEqual(r.status_code, 200)
+            self.assertLess(r.data.index(b'Near City Scooter'), r.data.index(b'Far City Car'))
+            self.assertIn(b'32 verified reviews', r.data)
+            self.assertNotIn(b'Private Shop', r.data)
+            only = self.client.get('/?type=scooter')
+            self.assertIn(b'Near City Scooter', only.data)
+            self.assertNotIn(b'Far City Car', only.data)
+
+    def test_unpublished_shop_and_customer_identity_stay_private(self):
+        with patch.object(quickrent, 'public_database', return_value=self.db):
+            hidden = self.client.get('/shops/private-shop')
+            self.assertEqual(hidden.status_code, 404)
+            shop = self.client.get('/shops/local-garage')
+            self.assertEqual(shop.status_code, 200)
+            self.assertIn(b'Clear pickup instructions.', shop.data)
+            self.assertNotIn(b'DO-NOT-SEND', shop.data)
+
+    def test_shop_registration_preserves_password_and_requests_verified_onboarding(self):
+        token = re.search(rb'name="form_token" value="([^"]+)"',self.client.get('/shop/register').data)[1].decode()
+        client = MagicMock()
+        data = {'form_token':token, 'name':'Owner Name', 'email':'owner@example.test',
+                'shop_name':'Local Garage','city':'Pune','address':'Public Shop Street',
+                'latitude':'18.52','longitude':'73.85','password':' good test ','confirm':' good test '}
+        with patch.object(quickrent, 'new_supabase', return_value=client):
+            response = self.client.post('/shop/register',data=data)
+        self.assertEqual(response.status_code,302)
+        sent = client.auth.sign_up.call_args.args[0]
+        self.assertEqual(sent['password'],' good test ')
+        self.assertEqual(sent['options']['data']['quickrent_storefront']['name'],'Local Garage')
+        self.assertNotIn('role',sent['options']['data'])
+        with self.client.session_transaction() as sess:
+            self.assertNotIn('shop_owner',sess)
+
+    def test_verified_shop_owner_is_not_admitted_to_staff_dashboard(self):
+        token = re.search(rb'name="form_token" value="([^"]+)"', self.client.get('/login').data)[1].decode()
+        client = MagicMock()
+        client.auth.sign_in_with_password.return_value = SimpleNamespace(
+            user=SimpleNamespace(id='owner-a',user_metadata={}),
+            session=SimpleNamespace(access_token='owner-jwt',expires_at=int(time.time())+300),
+        )
+        client.table.return_value.select.return_value.eq.return_value.execute.return_value = SimpleNamespace(
+            data=[{'role':'owner','customer_id':None}])
+        with patch.object(quickrent,'SUPABASE_SERVICE_ROLE_KEY',None), patch.object(
+            quickrent,'new_supabase',return_value=client), patch.object(
+            quickrent,'complete_owner_setup',return_value={'id':'shop-a'}):
+            r=self.client.post('/login',data={'form_token':token,'email':'owner@example.test','password':'owner test'})
+        self.assertEqual(r.location,'/shop/dashboard')
+        self.assertEqual(self.client.get('/dashboard').location,'/login')
+        with self.client.session_transaction() as sess:
+            self.assertEqual(sess['shop_owner']['shop_id'],'shop-a')
+            self.assertNotIn('user',sess)
+
+    def test_owner_workspace_filters_bookings_and_rejects_another_shop_vehicle(self):
+        self.owner()
+        with patch.object(quickrent, 'user_database', return_value=self.db):
+            page = self.client.get('/shop/dashboard')
+            self.assertEqual(page.status_code, 200)
+            self.assertIn(b'BK-TEST', page.data)
+            self.assertNotIn(b'Other Fleet', page.data)
+            self.assertEqual(self.client.get('/shop/vehicles/out-of-scope/edit').status_code, 404)
+            valid = self.client.post('/shop/vehicles/new', data={
+                'form_token':'valid-form-token','name':'New scooter','type':'scooter',
+                'brand':'Test','daily_rate':'400','status':'available',
+            })
+        self.assertEqual(valid.status_code,302)
+        self.assertEqual(self.db.writes[0][1][1]['shop_id'],'shop-a')
+
+    def test_managed_booking_uses_atomic_rpc_and_never_uses_browser_price(self):
+        self.renter()
+        gateway=MagicMock()
+        gateway.rpc.return_value.execute.return_value = SimpleNamespace(data={'success':True,'booking_ref':'BK-TEST','total_amount':600})
+        day=date.today()+timedelta(days=4)
+        with patch.object(quickrent,'db',self.db),patch.object(quickrent,'user_database',return_value=gateway):
+            r=self.client.post('/api/customer/bookings/create',json={
+                'vehicle_id':'near','start_date':day.isoformat(),'end_date':(day+timedelta(days=2)).isoformat(),
+                'pickup_location':'Public Station','dropoff_location':'Airport','pickup_latitude':18.52,
+                'pickup_longitude':73.85,'dropoff_latitude':18.55,'dropoff_longitude':73.88,'distance_km':7,
+                'total_amount':1,
+            })
+        self.assertEqual(r.status_code,201, r.get_data(as_text=True))
+        self.assertEqual(r.get_json()['total_amount'],600)
+        self.assertEqual(gateway.rpc.call_args.args[0],'create_marketplace_booking')
+        self.assertNotIn('total_amount',gateway.rpc.call_args.args[1]['route'])
+        self.assertFalse(self.db.writes)
+
+    def test_service_worker_can_control_root_and_protected_routes_are_not_cacheable(self):
+        with self.client.get('/sw.js') as worker:
+            self.assertEqual(worker.status_code,200)
+            self.assertEqual(worker.headers['Service-Worker-Allowed'],'/')
+            self.assertIn('no-cache',worker.headers['Cache-Control'])
+        self.assertEqual(self.client.get('/customer/login').headers['Cache-Control'],'no-store')
+        with self.client.get('/static/pwa/manifest.webmanifest') as manifest:
+            self.assertEqual(manifest.status_code,200)
+
+    def test_unenabled_marketplace_cannot_register_with_provider(self):
+        with patch.dict(quickrent.app.config, {'MARKETPLACE_ENABLED':False}), patch.object(
+            quickrent, 'new_supabase'
+        ) as provider:
+            home = self.client.get('/')
+            self.assertEqual(home.status_code, 200)
+            self.assertIn(b'not enabled here yet', home.data)
+            self.assertEqual(self.client.post('/shop/register', data={'email':'owner@example.test'}).status_code, 503)
+            self.assertEqual(self.client.get('/shops/local-garage').status_code, 404)
+        provider.assert_not_called()
+
+    def test_reject_nonfinite_coordinates_and_prices(self):
+        with self.assertRaises(ValueError):
+            coordinates({'latitude':'NaN','longitude':'73'})
+        with self.assertRaises(ValueError):
+            vehicle_fields({'name':'Test','type':'scooter','daily_rate':'NaN'})
+        self.assertEqual(shop_slug('★','abcdef123456abcdef'), 'rental-shop-abcdef123456')
+        self.assertAlmostEqual(distance_km((18.52,73.85),(18.52,73.85)),0)
+
+
+if __name__ == '__main__':
+    unittest.main()

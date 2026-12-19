@@ -1,0 +1,21 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}Shop workspace · QuickRent{% endblock %}
+{% block content %}
+<div class="market-page-title"><p class="market-kicker">Shop workspace</p><h1>{{ shop.name }}</h1><p>Manage your fleet and respond to incoming rental requests.</p><form method="post" action="{{ url_for('shop_logout') }}"><input type="hidden" name="form_token" value="{{ form_token }}"><button class="market-button market-secondary market-button-small">Sign out</button></form><div class="market-actions"><a class="market-button" href="{{ url_for('shop_vehicle_new') }}">List a vehicle</a><a class="market-button market-secondary" href="{{ url_for('shop_settings') }}">Edit storefront</a>{% if shop.is_published and shop.slug %}<a href="{{ url_for('public_shop', slug=shop.slug) }}">View public storefront</a>{% else %}<span class="market-badge">Not published</span>{% endif %}</div></div>
+{% if error %}<p class="market-error" role="alert">{{ error }}</p>{% endif %}
+<section aria-labelledby="incoming-title" class="market-section"><h2 id="incoming-title">Bookings</h2>
+{% if bookings %}<div class="market-grid">{% for b in bookings %}<article class="market-card">
+<div class="market-card-meta"><span class="market-badge">{{ b.status|default('pending')|title }}</span>{% if b.booking_ref %}<span>{{ b.booking_ref }}</span>{% endif %}</div>
+<h3>{{ b.vehicle_name or (b.vehicles.name if b.vehicles else 'Vehicle rental') }}</h3>
+<p>{{ b.start_date }} → {{ b.end_date }}</p>
+{% if b.pickup_location %}<p><strong>Pickup:</strong> {{ b.pickup_location }}</p>{% endif %}
+{% if b.dropoff_location %}<p><strong>Drop-off:</strong> {{ b.dropoff_location }}</p>{% endif %}
+{% if b.total_amount is defined and b.total_amount is not none %}<p><strong>₹{{ '{:,.2f}'.format(b.total_amount|float) }}</strong> · {{ b.payment_status|default('pending')|title }}</p>{% endif %}
+{% if b.status in ['pending','active'] %}<form class="market-actions" method="post" action="{{ url_for('shop_booking_status', booking_id=b.id) }}">
+<input type="hidden" name="form_token" value="{{ form_token|default(csrf_token|default('')) }}">
+{% if b.status == 'pending' %}<button class="market-button market-button-small" name="action" value="accept">Accept request</button><button class="market-button market-secondary market-button-small" name="action" value="decline">Decline</button>{% else %}<button class="market-button market-button-small" name="action" value="complete">Mark completed</button>{% endif %}
+</form>{% endif %}</article>{% endfor %}</div>{% else %}<p class="market-empty">No bookings yet. Requests will appear here when riders book your vehicles.</p>{% endif %}
+</section>
+<section aria-labelledby="fleet-title" class="market-section"><h2 id="fleet-title">Your vehicles</h2>
+{% if vehicles %}<div class="market-grid">{% for v in vehicles %}<article class="market-card"><div class="market-card-meta"><span class="market-badge">{{ v.status|title }}</span><span>{{ v.type|title }}</span></div><h3>{{ v.name }}</h3><p>₹{{ '{:,.2f}'.format(v.daily_rate|float) }} / day</p><a href="{{ url_for('shop_vehicle_edit', vehicle_id=v.id) }}" aria-label="Edit {{ v.name }}">Edit vehicle</a></article>{% endfor %}</div>{% else %}<div class="market-empty"><p>Your fleet is empty.</p><a href="{{ url_for('shop_vehicle_new') }}">List your first vehicle</a></div>{% endif %}
+</section>{% endblock %}

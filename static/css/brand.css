@@ -1,0 +1,10 @@
+.qr-brand-mark{display:block;width:56px;height:56px;flex:none}
+.auth-page{box-sizing:border-box}
+.auth-heading{gap:0}
+.auth-heading h1{font-size:clamp(1.55rem,6vw,2rem);letter-spacing:-.045em}
+.auth-card{border-radius:18px}
+.auth-field label{font-size:.825rem}
+.auth-input,.auth-submit{min-height:48px;border-radius:9px}
+.auth-input{font-size:16px}
+.auth-switch a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:2px}
+@media (max-height:690px){.auth-page{place-items:start center}.auth-heading{margin-bottom:20px}.auth-footer{margin-top:16px}}

@@ -1,0 +1,21 @@
+{% extends 'marketplace/base.html' %}
+{% from 'marketplace/_cards.html' import vehicle_card, rating %}
+{% block title %}QuickRent · Nearby vehicle rentals{% endblock %}
+{% block content %}
+{% if notice %}<p class="market-card" role="status">{{ notice }}</p>{% endif %}
+<section class="market-hero"><div><p class="market-kicker">The local rental marketplace</p><h1>Find the keys<br>to your next ride.</h1><p>Compare nearby cars, bikes and scooters from local rental shops. See the price and read verified feedback before you book.</p>{% if not marketplace_disabled %}<a href="{{ url_for('shop_register') }}" class="market-hero-link">List your rental shop <span aria-hidden="true">→</span></a>{% endif %}</div><div aria-hidden="true" class="market-road"><span></span><span></span><span></span></div></section>
+{% if not marketplace_disabled %}<form class="market-filters" method="get" action="{{ url_for('marketplace') }}" data-location-fields>
+  <label>City <input name="city" type="search" value="{{ request.args.get('city', '') }}" placeholder="e.g. Jaipur" maxlength="100"></label>
+  <label>Vehicle <select name="type"><option value="">All vehicles</option>{% for key, name in [('car','Cars'),('bike','Bikes'),('scooter','Scooters')] %}<option value="{{ key }}" {% if request.args.get('type') == key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  <input name="lat" type="hidden" value="{{ request.args.get('lat', '') }}"><input name="lng" type="hidden" value="{{ request.args.get('lng', '') }}">
+  <button type="button" class="market-button market-secondary" data-use-location hidden>Use my location</button><button type="submit" class="market-button">Find vehicles</button>
+  <p class="market-muted" data-location-status role="status">{% if request.args.get('lat') and request.args.get('lng') %}Showing approximate straight-line distance from your selected location. <a href="{{ url_for('marketplace', city=request.args.get('city', ''), type=request.args.get('type', '')) }}">Clear location</a>{% endif %}</p>
+</form>
+<section aria-labelledby="vehicles-title" class="market-section">
+  <div class="market-section-head"><div><p class="market-kicker">Available rides</p><h2 id="vehicles-title">Find a vehicle</h2></div>{% if vehicles %}<span class="market-muted">{{ vehicles|length }} shown</span>{% endif %}</div>
+  {% if error %}<p class="market-error" role="alert">{{ error }}</p>{% endif %}
+  {% if vehicles %}<div class="market-grid">{% for v in vehicles %}{{ vehicle_card(v) }}{% endfor %}</div>{% elif not error %}<div class="market-empty"><strong>No available vehicles match this search.</strong><p>Try another city or remove a filter.</p><a href="{{ url_for('marketplace') }}">Show all vehicles</a></div>{% endif %}
+</section>
+{% if shops %}<section aria-labelledby="shops-title" class="market-section"><p class="market-kicker">Meet the owners</p><h2 id="shops-title">Local shops</h2><div class="market-grid">{% for shop in shops if shop.slug %}<article class="market-card"><h3><a href="{{ url_for('public_shop', slug=shop.slug) }}">{{ shop.name }}</a></h3><p>{{ shop.city or '' }}</p>{{ rating(shop.rating_avg|default(none), shop.rating_count|default(0)) }}</article>{% endfor %}</div></section>{% endif %}
+{% endif %}
+{% endblock %}

@@ -207,7 +207,9 @@ class QuickRentFlows(unittest.TestCase):
 
     def test_review_uses_vehicle_from_completed_booking(self):
         self.set_customer()
-        with patch.object(quickrent, 'db', MagicMock()) as db:
+        with self.client.session_transaction() as sess:
+            sess['access_token'] = 'test-rider-token'
+        with patch.object(quickrent, 'db', MagicMock()) as db, patch.object(quickrent, 'user_database') as user_db:
             bookings, reviews = MagicMock(), MagicMock()
             db.table.side_effect = {'bookings': bookings, 'reviews': reviews}.__getitem__
             bookings.select.return_value.eq.return_value.eq.return_value.eq.return_value.execute.return_value = result(
@@ -216,7 +218,9 @@ class QuickRentFlows(unittest.TestCase):
             reviews.select.return_value.eq.return_value.eq.return_value.execute.return_value = result()
             r = self.client.post('/api/customer/review/submit', json={'booking_id': 'booking-id', 'rating': 5})
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(reviews.insert.call_args.args[0]['vehicle_id'], 'rented-vehicle')
+        user_db.return_value.table.return_value.insert.assert_called_once()
+        self.assertEqual(user_db.return_value.table.return_value.insert.call_args.args[0]['vehicle_id'], 'rented-vehicle')
+        reviews.insert.assert_not_called()
 
 
 if __name__ == '__main__':

@@ -3,10 +3,12 @@ from supabase import create_client
 from supabase.lib.client_options import ClientOptions
 from supabase_auth.errors import AuthApiError
 from werkzeug.local import LocalProxy
+from postgrest.exceptions import APIError
+from marketplace import complete_owner_setup, identifier, register_marketplace
 from secrets import compare_digest, token_urlsafe
 from time import time
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from config import SUPABASE_URL, SUPABASE_KEY, SUPABASE_SERVICE_ROLE_KEY, FLASK_SECRET_KEY, PRODUCTION, SENDGRID_API_KEY, SENDGRID_FROM_EMAIL
+from config import SUPABASE_URL, SUPABASE_KEY, SUPABASE_SERVICE_ROLE_KEY, FLASK_SECRET_KEY, PRODUCTION, MARKETPLACE_ENABLED, SENDGRID_API_KEY, SENDGRID_FROM_EMAIL
 from functools import wraps
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail
@@ -23,6 +25,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
     SESSION_COOKIE_SECURE=PRODUCTION,
+    MARKETPLACE_ENABLED=MARKETPLACE_ENABLED,
 )
 
 def new_supabase(key=None):
@@ -41,15 +44,51 @@ def request_database():
 
 db = LocalProxy(request_database)
 
+def user_database():
+    if 'quickrent_user_db' not in g:
+        token = session.get('access_token')
+        if not token:
+            raise PermissionError('Sign in again to continue.')
+        client = new_supabase()
+        client.postgrest.auth(token)
+        g.quickrent_user_db = client
+    return g.quickrent_user_db
+
+def public_database():
+    # Public browsing always uses the anonymous projection, even when a server key exists.
+    return new_supabase()
+
+@app.get('/sw.js')
+def service_worker():
+    response = app.send_static_file('pwa/sw.js')
+    response.headers['Cache-Control'] = 'no-cache'
+    response.headers['Service-Worker-Allowed'] = '/'
+    return response
+
+@app.after_request
+def marketplace_privacy(response):
+    private_path = request.path.startswith(('/shop/', '/customer/', '/api/', '/login', '/dashboard'))
+    signed_in_html = response.mimetype == 'text/html' and any(
+        key in session for key in ('user', 'customer', 'shop_owner'))
+    if private_path or signed_in_html:
+        response.headers['Cache-Control'] = 'no-store'
+    return response
+
+register_marketplace(app, lambda: public_database(), lambda: user_database(), lambda: new_supabase())
+
 @app.before_request
 def expire_login():
     expires = session.get('auth_expires')
-    if ('user' in session or 'customer' in session) and (not isinstance(expires, (int, float)) or expires <= time()):
+    if any(key in session for key in ('user', 'customer', 'shop_owner')) and (not isinstance(expires, (int, float)) or expires <= time()):
         session.clear()
 
 def require_sign_in(endpoint):
     if request.path.startswith('/api/'):
         return jsonify({'success': False, 'error': 'Sign in again to continue.'}), 401
+    if endpoint == 'customer_login' and request.path == '/customer/vehicles':
+        vehicle_id = request.args.get('vehicle_id')
+        if identifier(vehicle_id):
+            session['return_vehicle'] = vehicle_id
     return redirect(url_for(endpoint))
 
 # ══════════════════════════════════════
@@ -59,7 +98,8 @@ def require_sign_in(endpoint):
 def inject_globals():
     return {
         'user': session.get('user'),
-        'customer': session.get('customer')
+        'customer': session.get('customer'),
+        'shop_owner': session.get('shop_owner')
     }
 
 # ══════════════════════════════════════
@@ -126,6 +166,8 @@ def send_booking_confirmation(customer_email, customer_name, booking_ref, vehicl
 def login():
     customer_entry = request.endpoint == 'customer_login'
     if request.method == 'GET':
+        if 'shop_owner' in session:
+            return redirect(url_for('shop_dashboard'))
         if 'user' in session:
             return redirect(url_for('dashboard'))
         if 'customer' in session:
@@ -151,9 +193,19 @@ def login():
                 lookup = db if SUPABASE_SERVICE_ROLE_KEY else auth_client
                 profile = lookup.table('profiles').select('role, customer_id').eq('id', user_id).execute()
                 row = profile.data[0] if profile.data else {}
-                if row.get('role') in ('admin', 'owner'):
+                metadata = getattr(response.user, 'user_metadata', None)
+                has_shop_request = isinstance(metadata, dict) and isinstance(metadata.get('quickrent_storefront'), dict)
+                if row.get('role') == 'admin':
                     account = {'id': user_id, 'email': email}
                     session_key, destination = 'user', 'dashboard'
+                elif row.get('role') == 'owner' or (not row and has_shop_request):
+                    if not app.config['MARKETPLACE_ENABLED']:
+                        return render_template('login.html', customer_entry=customer_entry, email=email,
+                            form_token=form_token, error='Storefront access is not enabled in this environment.'), 503
+                    # The verified user's own JWT reaches shop RLS; mutable metadata never grants staff access.
+                    store = complete_owner_setup(auth_client, response.user)
+                    account = {'user_id': user_id, 'shop_id': store['id'] if store else None}
+                    session_key, destination = 'shop_owner', 'shop_dashboard'
                 elif row.get('role') == 'customer' and row.get('customer_id'):
                     customer_id = row['customer_id']
                     customer = lookup.table('customers').select('name, email').eq('id', customer_id).execute()
@@ -162,11 +214,13 @@ def login():
                 else:
                     account = None
                 if account:
+                    return_vehicle = session.get('return_vehicle')
                     session.clear()
                     session[session_key] = account
                     session['auth_expires'] = response.session.expires_at or int(time()) + response.session.expires_in
-                    if not SUPABASE_SERVICE_ROLE_KEY:
-                        session['access_token'] = response.session.access_token
+                    session['access_token'] = response.session.access_token
+                    if session_key == 'customer' and identifier(return_vehicle):
+                        return redirect(url_for('customer_vehicles', vehicle_id=return_vehicle))
                     return redirect(url_for(destination))
                 error, status = 'Your account setup is incomplete. Please contact QuickRent support.', 403
             except AuthApiError as exc:
@@ -200,6 +254,9 @@ def customer_register():
 
     error, success = None, None
     if request.method == 'POST':
+        if not SUPABASE_SERVICE_ROLE_KEY:
+            return render_template('customer/register.html', success=None,
+                                   error='New account registration is temporarily unavailable.'), 503
         name     = request.form.get('name', '').strip()
         email    = request.form.get('email', '').strip()
         phone    = request.form.get('phone', '').strip()
@@ -261,7 +318,6 @@ def sidebar_component():
 # ══════════════════════════════════════
 # ADMIN PORTAL PAGES
 # ══════════════════════════════════════
-@app.route('/')
 @app.route('/dashboard')
 @login_required
 def dashboard():
@@ -458,6 +514,9 @@ def add_customer():
 @app.route('/api/customers/create-with-password', methods=['POST'])
 @login_required
 def create_customer_with_password():
+    if not SUPABASE_SERVICE_ROLE_KEY:
+        return jsonify({'success': False, 'error': 'New account registration is temporarily unavailable.'}), 503
+
     data = request.json
     if not data.get('password') or len(data['password']) < 8: return jsonify({'success': False, 'error': 'Password must be at least 8 characters'})
     try:
@@ -787,14 +846,18 @@ def customer_vehicles():
         selection = request.args.get(name, 'all')
         return selection if selection in allowed else 'all'
 
-    type_filter = filter_for('type', {'car', 'bike'})
+    type_filter = filter_for('type', {'car', 'bike', 'scooter'})
     status_filter = filter_for('status', {'available'})
     tier_filter = filter_for('tier', {'regular', 'premium'})
     body_style_filter = filter_for('body_style', {'suv', 'sedan', 'hatchback', 'motorcycle', 'scooter'})
+    focus_vehicle = request.args.get('vehicle_id')
     context = dict(type_filter=type_filter, status_filter=status_filter, tier_filter=tier_filter,
-                   body_style_filter=body_style_filter, current_page='vehicles')
+                   body_style_filter=body_style_filter, current_page='vehicles',
+                   focus_vehicle=focus_vehicle if identifier(focus_vehicle) else None)
     try:
         query = db.table('vehicles').select('*').order('name')
+        if context['focus_vehicle']:
+            query = query.eq('id', context['focus_vehicle'])
         if type_filter != 'all':
             query = query.eq('type', type_filter)
         if status_filter == 'available':
@@ -802,6 +865,15 @@ def customer_vehicles():
         if tier_filter != 'all':
             query = query.eq('type', 'car')
         rows = query.execute().data or []
+        managed_shops = {row['shop_id'] for row in rows if row.get('shop_id')}
+        if managed_shops:
+            published = db.table('shop_profiles').select('id').in_('id', list(managed_shops)).eq('is_published', True).execute().data or []
+            visible_shops = {str(shop['id']) for shop in published}
+            rows = [row for row in rows if not row.get('shop_id') or str(row['shop_id']) in visible_shops]
+        customer_fields = {'id', 'name', 'type', 'status', 'daily_rate', 'brand', 'year', 'fuel',
+                           'latitude', 'longitude', 'lat', 'lng', 'location_lat', 'location_lng',
+                           'tier', 'body_style', 'shop_id'}
+        rows = [{key: value for key, value in row.items() if key in customer_fields} for row in rows]
         missing_categories = rows and (
             (tier_filter != 'all' and 'tier' not in rows[0]) or
             (body_style_filter != 'all' and 'body_style' not in rows[0]))
@@ -833,7 +905,7 @@ def customer_bookings():
 @customer_login_required
 def customer_booking_detail(booking_id):
     cid = session['customer']['id']
-    booking = db.table('bookings').select('*, vehicles(name,type,daily_rate,fuel,year,brand)').eq('id', booking_id).eq('customer_id', cid).execute()
+    booking = db.table('bookings').select('*, vehicles(*)').eq('id', booking_id).eq('customer_id', cid).execute()
     if not booking.data: return redirect(url_for('customer_bookings'))
     b = booking.data[0]
     payments = db.table('payments').select('*').eq('booking_id', booking_id).execute()
@@ -963,19 +1035,22 @@ def download_invoice(booking_id):
 @customer_login_required
 def customer_create_booking():
     try:
-        data = request.get_json(silent=True) or {}
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({'success': False, 'error': 'Choose a vehicle and rental dates.'}), 400
         customer_id = session['customer']['id']
         try:
             start_date = datetime.strptime(data.get('start_date', ''), '%Y-%m-%d').date()
             end_date = datetime.strptime(data.get('end_date', ''), '%Y-%m-%d').date()
         except (TypeError, ValueError):
             return jsonify({'success': False, 'error': 'Choose valid rental dates.'}), 400
-        if start_date < datetime.now().date() or end_date <= start_date:
+        from zoneinfo import ZoneInfo
+        if start_date < datetime.now(ZoneInfo('Asia/Kolkata')).date() or end_date <= start_date:
             return jsonify({'success': False, 'error': 'Choose a future pickup date and a later return date.'}), 400
-        if not data.get('vehicle_id'):
+        if not identifier(data.get('vehicle_id')):
             return jsonify({'success': False, 'error': 'Choose a vehicle to continue.'}), 400
 
-        vehicle = db.table('vehicles').select('status, daily_rate, name').eq('id', data['vehicle_id']).execute()
+        vehicle = db.table('vehicles').select('*').eq('id', data['vehicle_id']).execute()
         
         if not vehicle.data: return jsonify({'success': False, 'error': 'Vehicle not found'}), 404
         if vehicle.data[0]['status'] != 'available': return jsonify({'success': False, 'error': 'Vehicle is no longer available'}), 400
@@ -1003,6 +1078,20 @@ def customer_create_booking():
             pickup_lat = pickup_lng = dropoff_lat = dropoff_lng = distance_km = None
             duration_minutes = None
 
+        if vehicle.data[0].get('shop_id'):
+            if not session.get('access_token'):
+                return jsonify({'success': False, 'error': 'Sign in again to book this vehicle.'}), 401
+            if pickup_lat is None:
+                return jsonify({'success': False, 'error': 'Choose pickup and drop-off points.'}), 400
+            booked = user_database().rpc('create_marketplace_booking', {
+                'vehicle_key': data['vehicle_id'], 'pickup_date': start_date.isoformat(),
+                'return_date': end_date.isoformat(),
+                'route': {key: data.get(key) for key in (*route_fields, 'estimated_duration_minutes')},
+            }).execute().data
+            if not isinstance(booked, dict):
+                raise RuntimeError('Booking provider returned an unexpected result')
+            return jsonify(booked), 201 if booked.get('success') else 409
+
         ref = 'BK-' + ''.join(random.choices(string.digits, k=4))
         rental_days = (end_date - start_date).days
         total_amount = round(rental_days * float(vehicle.data[0]['daily_rate']), 2)
@@ -1028,11 +1117,18 @@ def customer_create_booking():
 def customer_cancel_booking(booking_id):
     try:
         cid = session['customer']['id']
-        booking = db.table('bookings').select('customer_id, vehicle_id, status, start_date, booking_ref').eq('id', booking_id).execute()
+        booking = db.table('bookings').select('customer_id, vehicle_id, status, start_date, booking_ref, payment_status, vehicles(*)').eq(
+            'id', booking_id).eq('customer_id', cid).execute()
         
         if not booking.data: return jsonify({'success': False, 'error': 'Booking not found'}), 404
         b = booking.data[0]
-        if b['customer_id'] != cid: return jsonify({'success': False, 'error': 'Unauthorized'}), 403
+        if (b.get('vehicles') or {}).get('shop_id'):
+            if not session.get('access_token'):
+                return jsonify({'success': False, 'error': 'Sign in again to cancel this request.'}), 401
+            cancelled = user_database().rpc('cancel_marketplace_booking', {'booking_key': booking_id}).execute().data
+            if not cancelled:
+                return jsonify({'success': False, 'error': 'Only pending, unpaid requests can be cancelled here. Contact the shop for help.'}), 409
+            return jsonify({'success': True})
         if b['status'] in ['completed', 'cancelled']: return jsonify({'success': False, 'error': 'Cannot cancel this booking'}), 400
 
         db.table('bookings').update({'status': 'cancelled'}).eq('id', booking_id).execute()
@@ -1052,10 +1148,12 @@ def extend_booking(booking_id):
     cid = session['customer']['id']
     data = request.json
     new_end = data.get('new_end_date')
-    booking = db.table('bookings').select('*, vehicles(daily_rate)').eq('id', booking_id).eq('customer_id', cid).execute()
+    booking = db.table('bookings').select('*, vehicles(*)').eq('id', booking_id).eq('customer_id', cid).execute()
     if not booking.data: return jsonify({'success': False, 'error': 'Not found'})
     b = booking.data[0]
-    
+    if (b.get('vehicles') or {}).get('shop_id'):
+        return jsonify({'success': False, 'error': 'Contact the shop to request an extension.'}), 409
+
     try:
         old_days = (datetime.strptime(b['end_date'], '%Y-%m-%d') - datetime.strptime(b['start_date'], '%Y-%m-%d')).days
         new_days = (datetime.strptime(new_end, '%Y-%m-%d') - datetime.strptime(b['start_date'], '%Y-%m-%d')).days
@@ -1099,9 +1197,18 @@ def submit_review():
     existing = db.table('reviews').select('id').eq('booking_id', booking_id).eq('customer_id', cid).execute()
     if existing.data:
         return jsonify({'success': False, 'error': 'Already reviewed.'}), 409
-    db.table('reviews').insert({'customer_id': cid, 'vehicle_id': booking.data[0]['vehicle_id'],
-                                'booking_id': booking_id, 'rating': rating, 'comment': comment.strip()}).execute()
-    return jsonify({'success': True})
+    # Always use the rider's JWT so the database—not Flask—verifies the completed rental.
+    if not session.get('access_token'):
+        return jsonify({'success': False, 'error': 'Sign in again before submitting a review.'}), 401
+    try:
+        user_database().table('reviews').insert({'customer_id': cid, 'vehicle_id': booking.data[0]['vehicle_id'],
+                                    'booking_id': booking_id, 'rating': rating, 'comment': comment.strip()}).execute()
+        return jsonify({'success': True})
+    except APIError as exc:
+        if exc.code == '23505':
+            return jsonify({'success': False, 'error': 'This booking already has a verified review.'}), 409
+        app.logger.warning('Verified review could not be saved (code %s)', exc.code)
+        return jsonify({'success': False, 'error': 'Review could not be verified. Please try again.'}), 503
 
 @app.route('/api/customer/profile/update', methods=['POST'])
 @customer_login_required
@@ -1118,7 +1225,7 @@ def customer_update_profile_api():
 
 # RAZORPAY
 def owned_payment_booking(booking_id):
-    rows = db.table('bookings').select('id, customer_id, status, payment_status, total_amount').eq(
+    rows = db.table('bookings').select('id, customer_id, status, payment_status, total_amount, vehicles(*)').eq(
         'id', booking_id).eq('customer_id', session['customer']['id']).execute().data
     return rows[0] if rows else None
 
@@ -1150,7 +1257,9 @@ def create_razorpay_order():
         if not booking:
             return jsonify({'success': False, 'error': 'Booking not found.'}), 404
         amount = payable_amount(booking)
-        if not amount or booking['payment_status'] == 'paid' or booking['status'] in ('cancelled', 'completed'):
+        managed = bool((booking.get('vehicles') or {}).get('shop_id'))
+        if (not amount or booking['payment_status'] == 'paid' or booking['status'] in ('cancelled', 'completed')
+                or (managed and booking['status'] != 'active')):
             return jsonify({'success': False, 'error': 'This booking is not payable.'}), 409
         client, key_id = razorpay_client()
         order = client.order.create({

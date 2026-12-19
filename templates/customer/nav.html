@@ -26,7 +26,7 @@
   gap: 4px;
   padding: 8px 4px;
   text-decoration: none;
-  color: #b0b0b0;
+  color: #5b6168;
   border-radius: 12px;
   margin: 6px 2px;
   transition: color 0.15s, background 0.15s;
@@ -63,7 +63,11 @@ html.dark .bnav-item.active { color:#fff; background:rgba(255,255,255,.1); }
 html.dark .bnav-item:active { background:rgba(255,255,255,.12); }
 </style>
 
-<nav class="bottom-nav">
+<nav class="bottom-nav" aria-label="Customer navigation">
+  <a href="{{ url_for('marketplace') }}" class="bnav-item">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m15 9-2 4-4 2 2-4z"/></svg>
+    <span class="bnav-label">Explore</span>
+  </a>
 
   <a href="/customer/dashboard"
      class="bnav-item {% if current_page == 'home' %}active{% endif %}">

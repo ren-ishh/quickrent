@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
   <script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
   <script>(function(){const t=localStorage.getItem('qr-theme')||'light';document.documentElement.classList.add(t);})();</script>
+  {% include 'components/pwa_head.html' %}
 </head>
 <body style="background:var(--bg-page); color:var(--text-main); min-height:100dvh;" class="transition-colors duration-300">
 
@@ -96,6 +97,8 @@
       <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
       Download Receipt
     </a>
+  {% elif booking.vehicles and booking.vehicles.shop_id and booking.status != 'active' %}
+    <p class="c-card p-4">Checkout opens after the shop accepts your request.</p>
   {% elif booking.status not in ['cancelled', 'completed'] %}
     <button onclick="startRazorpayPayment(this.dataset.bookingId)" data-booking-id="{{ booking.id }}"
             class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-4 rounded-2xl transition-colors shadow-lg shadow-blue-500/30">

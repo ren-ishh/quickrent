@@ -1,0 +1,399 @@
+"""Public catalog and owner workspace. Provider state stays server-side."""
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from math import asin, cos, isfinite, radians, sin, sqrt
+from secrets import compare_digest, token_urlsafe
+from functools import wraps
+import re
+import unicodedata
+
+from flask import abort, flash, redirect, render_template, request, session, url_for
+from postgrest.exceptions import APIError
+
+VEHICLE_TYPES = {'car', 'bike', 'scooter'}
+SHOP_FIELDS = 'id,name,slug,description,city,address,latitude,longitude,is_published,created_at'
+PUBLIC_VEHICLE_FIELDS = 'id,name,type,brand,year,daily_rate,status,latitude,longitude,shop_id'
+MISSING_MARKETPLACE = {'42P01', '42703', 'PGRST204', 'PGRST205'}
+
+
+def identifier(value):
+    return isinstance(value, str) and re.fullmatch(r'[a-zA-Z0-9-]{1,80}', value) is not None
+
+
+def text_field(values, name, limit, required=False):
+    raw = values.get(name, '')
+    if not isinstance(raw, str):
+        raise ValueError('Enter valid text.')
+    value = raw.strip()
+    if len(value) > limit or (required and not value):
+        label = name.replace('_', ' ').capitalize()
+        raise ValueError(f'{label} is required and must be at most {limit} characters.'
+                         if required else f'{label} must be at most {limit} characters.')
+    return value
+
+
+def coordinates(values):
+    raw_lat, raw_lng = values.get('latitude'), values.get('longitude')
+    if raw_lat in (None, '') and raw_lng in (None, ''):
+        return None, None
+    try:
+        lat, lng = float(raw_lat), float(raw_lng)
+    except (TypeError, ValueError):
+        raise ValueError('Enter both latitude and longitude, or leave both blank.') from None
+    if not (isfinite(lat) and isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180):
+        raise ValueError('Enter a latitude from −90 to 90 and longitude from −180 to 180.')
+    return lat, lng
+
+
+def shop_fields(values):
+    lat, lng = coordinates(values)
+    if lat is None:
+        raise ValueError('Enter the pickup location coordinates for your public storefront.')
+    name = text_field(values, 'shop_name' if 'shop_name' in values else 'name', 100, True)
+    if len(name) < 2:
+        raise ValueError('Enter at least two characters for the shop name.')
+    return {
+        'name': name,
+        'description': text_field(values, 'description', 500),
+        'city': text_field(values, 'city', 80, True),
+        'address': text_field(values, 'address', 180, True),
+        'latitude': lat, 'longitude': lng,
+    }
+
+
+def shop_slug(name, owner_id):
+    key = unicodedata.normalize('NFKD', name).encode('ascii', 'ignore').decode().lower()
+    key = re.sub(r'[^a-z0-9]+', '-', key).strip('-')[:42].rstrip('-') or 'rental-shop'
+    return f'{key}-{str(owner_id).replace("-", "")[:12]}'
+
+
+def vehicle_fields(values):
+    kind = values.get('type')
+    if kind not in VEHICLE_TYPES:
+        raise ValueError('Choose car, bike, or scooter.')
+    try:
+        rate = Decimal(str(values.get('daily_rate', '')).strip())
+        if not rate.is_finite() or not Decimal('1') <= rate <= Decimal('1000000'):
+            raise InvalidOperation()
+        rate = rate.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    except (InvalidOperation, ValueError):
+        raise ValueError('Enter a daily rate between ₹1 and ₹10,00,000.') from None
+    try:
+        year = int(values['year']) if values.get('year') else None
+        if year is not None and not 1900 <= year <= 2100:
+            raise ValueError()
+    except (TypeError, ValueError):
+        raise ValueError('Enter a valid model year, or leave it blank.') from None
+    # Rented is exclusively controlled by bookings; direct edits cannot release a booked vehicle.
+    status = values.get('status', 'available')
+    if status not in {'available', 'maintenance', 'rented'}:
+        raise ValueError('Choose an available or maintenance status.')
+    lat, lng = coordinates(values)
+    return {
+        'name': text_field(values, 'name', 100, True), 'type': kind,
+        'brand': text_field(values, 'brand', 70), 'year': year, 'fuel': text_field(values, 'fuel', 30) or 'Petrol',
+        'daily_rate': float(rate), 'latitude': lat, 'longitude': lng,
+        'description': text_field(values, 'description', 500), 'status': status,
+    }
+
+
+def distance_km(a, b):
+    lat1, lng1, lat2, lng2 = map(radians, (*a, *b))
+    h = sin((lat2-lat1)/2)**2 + cos(lat1)*cos(lat2)*sin((lng2-lng1)/2)**2
+    return 6371 * 2 * asin(sqrt(min(1, h)))
+
+
+def first(query):
+    rows = query.limit(1).execute().data or []
+    return rows[0] if rows else None
+
+
+def try_owner_shop(client, owner_id):
+    return first(client.table('shop_profiles').select(SHOP_FIELDS).eq('owner_id', owner_id))
+
+
+def complete_owner_setup(client, user):
+    """Called only after the provider authenticates the user. RLS binds the write to auth.uid()."""
+    current = try_owner_shop(client, user.id)
+    if current:
+        return current
+    metadata = getattr(user, 'user_metadata', None) or {}
+    pending = metadata.get('quickrent_storefront')
+    if not isinstance(pending, dict):
+        return None
+    fields = shop_fields(pending)
+    new = dict(fields, owner_id=user.id, slug=shop_slug(fields['name'], user.id), is_published=False)
+    try:
+        inserted = client.table('shop_profiles').insert(new).execute().data
+        if inserted:
+            return inserted[0]
+    except APIError as exc:
+        if exc.code != '23505':
+            raise
+    return try_owner_shop(client, user.id)
+
+
+def decorate_ratings(db, shops, vehicles):
+    if not shops:
+        return
+    ids = [shop['id'] for shop in shops]
+    shop_ratings = db.table('marketplace_shop_ratings').select('shop_id,rating_avg,rating_count').in_(
+        'shop_id', ids).execute().data or []
+    vehicle_ratings = []
+    if vehicles:
+        vehicle_ratings = db.table('marketplace_vehicle_ratings').select(
+            'vehicle_id,rating_avg,rating_count').in_('vehicle_id', [row['id'] for row in vehicles]).execute().data or []
+    for rows, ratings, key in ((shops, shop_ratings, 'shop_id'), (vehicles, vehicle_ratings, 'vehicle_id')):
+        by_id = {str(r[key]): r for r in ratings}
+        for row in rows:
+            summary = by_id.get(str(row['id']), {})
+            row['rating_avg'] = summary.get('rating_avg')
+            row['rating_count'] = summary.get('rating_count', 0)
+
+
+def register_marketplace(app, public_database, user_database, new_supabase):
+    def mk_token():
+        return session.setdefault('marketplace_form_token', token_urlsafe(24))
+
+    def posted():
+        token = request.form.get('form_token', '')
+        if not compare_digest(mk_token().encode(), token.encode()):
+            abort(400, 'Please reload the form and try again.')
+        return request.form
+
+    def render(name, **ctx):
+        if name in ('home', 'shop'):
+            return render_template(f'marketplace/{name}.html', **ctx)
+        return render_template(f'marketplace/{name}.html', csrf_token=mk_token(), form_token=mk_token(), **ctx)
+
+    def unavailable(name, **ctx):
+        app.logger.exception('QuickRent marketplace operation could not complete')
+        return render(name, error='This part of QuickRent is temporarily unavailable. Please try again.', **ctx), 503
+
+    def load_owner(f):
+        @wraps(f)
+        def guarded(*args, **kwargs):
+            if not app.config['MARKETPLACE_ENABLED']:
+                return render('home', shops=[], vehicles=[], marketplace_disabled=True, notice='The public marketplace is not enabled in this environment.'), 503
+            if not session.get('shop_owner') or not session.get('access_token'):
+                return redirect(url_for('login'))
+            client = user_database()
+            try:
+                shop = try_owner_shop(client, session['shop_owner']['user_id'])
+            except Exception:
+                return unavailable('dashboard', shop=None, vehicles=[], bookings=[])
+            return f(client, shop, *args, **kwargs)
+        return guarded
+
+    @app.get('/')
+    def marketplace():
+        kind = request.args.get('type', 'all')
+        kind = kind if kind in VEHICLE_TYPES else 'all'
+        city = request.args.get('city', '').strip()[:80]
+        location = None
+        try:
+            location = coordinates({'latitude': request.args.get('lat'), 'longitude': request.args.get('lng')})
+            if location == (None, None):
+                location = None
+        except ValueError:
+            # A malformed search coordinate should not erase the catalog.
+            pass
+        ctx = {'kind': kind, 'type_filter': kind, 'city': city, 'lat': location[0] if location else None,
+               'lng': location[1] if location else None}
+        if not app.config['MARKETPLACE_ENABLED']:
+            return render('home', shops=[], vehicles=[], marketplace_disabled=True,
+                          notice='The public marketplace is not enabled here yet. Existing riders can still sign in.', **ctx)
+        try:
+            db = public_database()
+            shops = db.table('shop_profiles').select(SHOP_FIELDS).eq('is_published', True).order('name').limit(150).execute().data or []
+            if city:
+                shops = [shop for shop in shops if city.casefold() in shop['city'].casefold()]
+            by_id = {str(shop['id']): shop for shop in shops}
+            vehicles = []
+            if by_id:
+                q = db.table('marketplace_vehicles').select(PUBLIC_VEHICLE_FIELDS).eq('status', 'available').in_('shop_id', list(by_id))
+                if kind != 'all':
+                    q = q.eq('type', kind)
+                vehicles = q.order('name').limit(250).execute().data or []
+            decorate_ratings(db, shops, vehicles)
+            for vehicle in vehicles:
+                shop = by_id[str(vehicle['shop_id'])]
+                vehicle['shop'] = shop
+                vehicle['distance_km'] = None
+                if location:
+                    lat, lng = vehicle.get('latitude'), vehicle.get('longitude')
+                    if lat is None or lng is None:
+                        lat, lng = shop.get('latitude'), shop.get('longitude')
+                    if lat is not None and lng is not None:
+                        vehicle['distance_km'] = round(distance_km(location, (float(lat), float(lng))), 1)
+            vehicles.sort(key=lambda row: (row['distance_km'] is None, row['distance_km'] or 0, row['name'].casefold()))
+            return render('home', shops=shops, vehicles=vehicles, **ctx)
+        except APIError as exc:
+            if exc.code in MISSING_MARKETPLACE:
+                return render('home', shops=[], vehicles=[], notice='The public marketplace is not enabled yet. Existing riders can still sign in.', **ctx)
+            return unavailable('home', shops=[], vehicles=[], **ctx)
+        except Exception:
+            return unavailable('home', shops=[], vehicles=[], **ctx)
+
+    @app.get('/shops/<slug>')
+    def public_shop(slug):
+        if not app.config['MARKETPLACE_ENABLED'] or not identifier(slug):
+            abort(404)
+        try:
+            db = public_database()
+            shop = first(db.table('shop_profiles').select(SHOP_FIELDS).eq('slug', slug).eq('is_published', True))
+            if not shop:
+                abort(404)
+            vehicles = db.table('marketplace_vehicles').select(PUBLIC_VEHICLE_FIELDS).eq('shop_id', shop['id']).order('name').limit(150).execute().data or []
+            reviews = db.table('verified_rental_reviews').select('vehicle_id,shop_id,rating,comment,verified_at').eq(
+                'shop_id', shop['id']).order('verified_at', desc=True).limit(150).execute().data or []
+            decorate_ratings(db, [shop], vehicles)
+            names = {str(vehicle['id']): vehicle['name'] for vehicle in vehicles}
+            for review in reviews:
+                review['vehicle_name'] = names.get(str(review['vehicle_id']))
+                review['created_at'] = review['verified_at']
+            return render('shop', shop=shop, vehicles=vehicles, reviews=reviews)
+        except APIError:
+            app.logger.exception('Could not load public storefront')
+            abort(503)
+
+    @app.route('/shop/register', methods=['GET', 'POST'])
+    def shop_register():
+        if not app.config['MARKETPLACE_ENABLED']:
+            return render('register', values={}, error='Storefront registration is not enabled in this environment.',
+                          marketplace_disabled=True), 503
+        if session.get('shop_owner'):
+            return redirect(url_for('shop_dashboard'))
+        values = {}
+        if request.method == 'POST':
+            form = posted()
+            values = {key: form.get(key, '') for key in
+                      ('name','email','shop_name','city','address','description','latitude','longitude')}
+            try:
+                fields = shop_fields(values)
+                email = text_field(values, 'email', 254, True)
+                owner_name = text_field(values, 'name', 100, True)
+                if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email):
+                    raise ValueError('Enter a valid email address.')
+                password = form.get('password', '')
+                if len(password) < 8 or password != form.get('confirm'):
+                    raise ValueError('Use at least 8 characters and enter the same password twice.')
+                provider = new_supabase()
+                provider.auth.sign_up({'email': email, 'password': password,
+                                       'options': {'data': {'quickrent_storefront': fields, 'full_name': owner_name}}})
+                # Do not disclose whether an email was already registered.
+                flash('Check your inbox for a confirmation link, then sign in to finish setting up your shop.', 'success')
+                return redirect(url_for('login'))
+            except ValueError as exc:
+                return render('register', values=values, error=str(exc)), 400
+            except Exception:
+                return unavailable('register', values=values)
+        return render('register', values=values)
+
+    @app.get('/shop/dashboard')
+    @load_owner
+    def shop_dashboard(client, shop):
+        if not shop:
+            return redirect(url_for('shop_settings'))
+        try:
+            vehicles = client.table('vehicles').select('*').eq('shop_id', shop['id']).order('name').execute().data or []
+            bookings = []
+            if vehicles:
+                names = {str(row['id']): row['name'] for row in vehicles}
+                bookings = client.table('bookings').select(
+                    'id,vehicle_id,booking_ref,start_date,end_date,status,payment_status,total_amount,pickup_location,dropoff_location'
+                ).in_('vehicle_id', list(names)).order('start_date', desc=True).limit(150).execute().data or []
+                for booking in bookings:
+                    booking['vehicle_name'] = names.get(str(booking['vehicle_id']))
+            return render('dashboard', shop=shop, vehicles=vehicles, bookings=bookings)
+        except Exception:
+            return unavailable('dashboard', shop=shop, vehicles=[], bookings=[])
+
+    @app.route('/shop/settings', methods=['GET','POST'])
+    @load_owner
+    def shop_settings(client, shop):
+        values = dict(shop or {})
+        if request.method == 'POST':
+            form = posted()
+            values = dict(form)
+            try:
+                data = shop_fields(values)
+                data['is_published'] = form.get('is_published') in {'on','1','true'}
+                if shop:
+                    client.table('shop_profiles').update(data).eq('id', shop['id']).eq(
+                        'owner_id', session['shop_owner']['user_id']).execute()
+                else:
+                    owner = session['shop_owner']['user_id']
+                    client.table('shop_profiles').insert(dict(data, owner_id=owner, slug=shop_slug(data['name'], owner))).execute()
+                flash('Storefront saved.', 'success')
+                return redirect(url_for('shop_dashboard'))
+            except ValueError as exc:
+                return render('settings', shop=shop, values=values, error=str(exc)), 400
+            except Exception:
+                return unavailable('settings', shop=shop, values=values)
+        return render('settings', shop=shop, values=values)
+
+    def edit_vehicle(client, shop, existing=None):
+        values = dict(existing or {})
+        if request.method == 'POST':
+            form = posted()
+            values = dict(form)
+            try:
+                data = vehicle_fields(values)
+                if existing and existing.get('status') == 'rented':
+                    # Prevent rate or status edits from changing the terms of an active allocation.
+                    if data['status'] != 'rented' or float(existing.get('daily_rate')) != data['daily_rate']:
+                        raise ValueError('Keep the rate and rental status unchanged until the booking ends.')
+                elif data['status'] == 'rented':
+                    raise ValueError('Rental status is determined by incoming bookings.')
+                if existing:
+                    client.table('vehicles').update(data).eq('id', existing['id']).eq('shop_id', shop['id']).execute()
+                else:
+                    client.table('vehicles').insert(dict(data, shop_id=shop['id'])).execute()
+                flash('Vehicle listing saved.', 'success')
+                return redirect(url_for('shop_dashboard'))
+            except ValueError as exc:
+                return render('vehicle_form', shop=shop, vehicle=existing, values=values, error=str(exc)), 400
+            except Exception:
+                return unavailable('vehicle_form', shop=shop, vehicle=existing, values=values)
+        return render('vehicle_form', shop=shop, vehicle=existing, values=values)
+
+    @app.route('/shop/vehicles/new', methods=['GET','POST'])
+    @load_owner
+    def shop_vehicle_new(client, shop):
+        return edit_vehicle(client, shop) if shop else redirect(url_for('shop_settings'))
+
+    @app.route('/shop/vehicles/<vehicle_id>/edit', methods=['GET','POST'])
+    @load_owner
+    def shop_vehicle_edit(client, shop, vehicle_id):
+        if not shop or not identifier(vehicle_id):
+            abort(404)
+        existing = first(client.table('vehicles').select('*').eq('id', vehicle_id).eq('shop_id', shop['id']))
+        if not existing:
+            abort(404)
+        return edit_vehicle(client, shop, existing)
+
+    @app.post('/shop/bookings/<booking_id>/status')
+    @load_owner
+    def shop_booking_status(client, shop, booking_id):
+        form = posted()
+        if not shop or not identifier(booking_id):
+            abort(404)
+        state = {'accept':'active', 'decline':'cancelled', 'complete':'completed'}.get(form.get('action'))
+        if not state:
+            abort(400)
+        try:
+            outcome = client.rpc('shop_set_booking_status',
+                                 {'booking_id': booking_id, 'requested_status': state}).execute().data
+            if outcome is False:
+                flash('This booking is no longer available for that change.', 'error')
+            else:
+                flash('Booking status updated.', 'success')
+        except APIError:
+            flash('The booking status could not be changed. Refresh and check its current status.', 'error')
+        return redirect(url_for('shop_dashboard'))
+
+    @app.post('/shop/logout')
+    def shop_logout():
+        posted()
+        session.clear()
+        return redirect(url_for('marketplace'))
