@@ -132,6 +132,17 @@ class MarketplaceTests(unittest.TestCase):
             self.assertIn(b'Clear pickup instructions.', shop.data)
             self.assertNotIn(b'DO-NOT-SEND', shop.data)
 
+    def test_vehicle_page_lists_only_reviews_for_that_vehicle(self):
+        with patch.object(quickrent, 'public_database', return_value=self.db):
+            near = self.client.get('/vehicle/near')
+            far = self.client.get('/vehicle/far')
+        self.assertEqual(near.status_code, 200)
+        self.assertIn(b'Clear pickup instructions.', near.data)
+        self.assertIn(b'Verified reviews for this vehicle', near.data)
+        self.assertNotIn(b'DO-NOT-SEND', near.data)
+        self.assertEqual(far.status_code, 200)
+        self.assertNotIn(b'Clear pickup instructions.', far.data)
+
     def test_shop_registration_preserves_password_and_requests_verified_onboarding(self):
         token = re.search(rb'name="form_token" value="([^"]+)"',self.client.get('/shop/register').data)[1].decode()
         client = MagicMock()

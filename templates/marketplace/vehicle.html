@@ -1,0 +1,41 @@
+{% extends 'marketplace/base.html' %}
+{% from 'marketplace/_cards.html' import rating %}
+{% block title %}{{ vehicle.name }} · QuickRent{% endblock %}
+{% block content %}
+<section class="market-hero market-shop-hero">
+  <div>
+    <a class="market-hero-link" href="{{ url_for('public_shop', slug=shop.slug) }}">← {{ shop.name }}</a>
+    <p class="market-kicker">{{ vehicle.type|title }} rental{% if shop.city %} · {{ shop.city }}{% endif %}</p>
+    <h1>{{ vehicle.name }}</h1>
+    {% if vehicle.brand or vehicle.year %}<p>{{ vehicle.brand or '' }} {{ vehicle.year or '' }}</p>{% endif %}
+    {{ rating(vehicle.rating_avg, vehicle.rating_count) }}
+  </div>
+</section>
+<section class="market-card" aria-label="Rental details">
+  {% if vehicle.description %}<p>{{ vehicle.description }}</p>{% endif %}
+  <p>Public pickup point: <strong>{{ shop.address }}</strong></p>
+  <div class="market-card-foot">
+    <div><strong class="market-price">₹{{ '{:,.2f}'.format(vehicle.daily_rate|float) }}</strong> / day</div>
+    {% if vehicle.status == 'available' %}
+      <a class="market-button" href="{{ url_for('customer_vehicles', vehicle_id=vehicle.id) }}">View booking options</a>
+    {% else %}
+      <span class="market-badge">Currently unavailable</span>
+    {% endif %}
+  </div>
+</section>
+<section class="market-section" aria-labelledby="vehicle-reviews">
+  <h2 id="vehicle-reviews">Verified reviews for this vehicle</h2>
+  {% if reviews %}
+    <div class="market-grid">
+      {% for review in reviews %}
+      <article class="market-card">
+        <strong>{{ review.rating }} / 5</strong><span class="market-muted">Completed rental</span>
+        {% if review.comment %}<p>{{ review.comment }}</p>{% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="market-empty">No verified reviews for this vehicle yet. Only riders who completed a rental can leave one.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -11,7 +11,7 @@ from postgrest.exceptions import APIError
 
 VEHICLE_TYPES = {'car', 'bike', 'scooter'}
 SHOP_FIELDS = 'id,name,slug,description,city,address,latitude,longitude,is_published,created_at'
-PUBLIC_VEHICLE_FIELDS = 'id,name,type,brand,year,daily_rate,status,latitude,longitude,shop_id'
+PUBLIC_VEHICLE_FIELDS = 'id,name,type,brand,year,daily_rate,status,latitude,longitude,shop_id,description'
 MISSING_MARKETPLACE = {'42P01', '42703', 'PGRST204', 'PGRST205'}
 
 
@@ -161,7 +161,7 @@ def register_marketplace(app, public_database, user_database, new_supabase):
         return request.form
 
     def render(name, **ctx):
-        if name in ('home', 'shop'):
+        if name in ('home', 'shop', 'vehicle'):
             return render_template(f'marketplace/{name}.html', **ctx)
         return render_template(f'marketplace/{name}.html', csrf_token=mk_token(), form_token=mk_token(), **ctx)
 
@@ -254,6 +254,26 @@ def register_marketplace(app, public_database, user_database, new_supabase):
             return render('shop', shop=shop, vehicles=vehicles, reviews=reviews)
         except APIError:
             app.logger.exception('Could not load public storefront')
+            abort(503)
+
+    @app.get('/vehicle/<vehicle_id>')
+    def public_vehicle(vehicle_id):
+        if not app.config['MARKETPLACE_ENABLED'] or not identifier(vehicle_id):
+            abort(404)
+        try:
+            db = public_database()
+            vehicle = first(db.table('marketplace_vehicles').select(PUBLIC_VEHICLE_FIELDS).eq('id', vehicle_id))
+            if not vehicle:
+                abort(404)
+            shop = first(db.table('shop_profiles').select(SHOP_FIELDS).eq('id', vehicle['shop_id']).eq('is_published', True))
+            if not shop:
+                abort(404)
+            decorate_ratings(db, [shop], [vehicle])
+            reviews = db.table('verified_rental_reviews').select('rating,comment,verified_at').eq(
+                'vehicle_id', vehicle_id).order('verified_at', desc=True).limit(100).execute().data or []
+            return render('vehicle', vehicle=vehicle, shop=shop, reviews=reviews)
+        except APIError:
+            app.logger.exception('Could not load public vehicle listing')
             abort(503)
 
     @app.route('/shop/register', methods=['GET', 'POST'])

@@ -4,7 +4,7 @@
 {% macro vehicle_card(v) -%}
 <article class="market-card vehicle-card">
   <div class="market-card-meta"><span class="market-badge">{{ {'car':'Car','bike':'Bike','scooter':'Scooter'}.get(v.type, 'Vehicle') }}</span>{% if v.distance_km is defined and v.distance_km is not none %}<span>{{ '%.1f'|format(v.distance_km|float) }} km away · approx.</span>{% endif %}</div>
-  <h3>{{ v.name }}</h3>
+  <h3><a href="{{ url_for('public_vehicle', vehicle_id=v.id) }}">{{ v.name }}</a></h3>
   {% if v.brand or v.year %}<p class="market-muted">{{ v.brand or '' }}{% if v.brand and v.year %} · {% endif %}{{ v.year or '' }}</p>{% endif %}
   {% if v.shop and v.shop.slug %}<a class="market-owner-link" href="{{ url_for('public_shop', slug=v.shop.slug) }}">{{ v.shop.name }}{% if v.shop.city %} · {{ v.shop.city }}{% endif %}</a>{% endif %}
   {{ rating(v.rating_avg|default(none), v.rating_count|default(0)) }}
