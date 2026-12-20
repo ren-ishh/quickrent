@@ -11,21 +11,14 @@
   <script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>
   <script>try { if (localStorage.getItem('qr-theme') === 'dark') document.documentElement.classList.add('dark'); } catch (_) {}</script>
 </head>
-<body class="auth-page qr-entry">
-  <main class="qr-entry-grid">
-    <aside class="qr-entry-note" aria-label="What you can do with QuickRent">
-      <p class="qr-entry-kicker">Drive local</p>
-      <h2>Local rentals, with fewer surprises.</h2>
-      <p>See the shop, the daily price, and feedback from riders who completed a rental.</p>
-      <a href="{{ url_for('marketplace') }}">Explore vehicles without an account <span aria-hidden="true">→</span></a>
-    </aside>
-    <div class="auth-shell">
+<body class="auth-page {{ 'auth-page--customer' if customer_entry else 'auth-page--admin' }}">
+  <main class="auth-shell">
       <div class="auth-heading">
-        <a href="{{ url_for('marketplace') }}" class="qr-entry-logo" aria-label="QuickRent home">
-          <img class="qr-brand-mark" src="{{ url_for('static', filename='pwa/quickrent.svg') }}" width="56" height="56" alt=""/>
-        </a>
-        <h1>{{ 'Rider sign-in' if customer_entry else 'Shop and staff sign-in' }}</h1>
-        <p>{{ 'Pick up where you left off with your bookings.' if customer_entry else 'Manage your storefront, vehicles and incoming bookings.' }}</p>
+        <a href="{{ url_for('marketplace') }}" aria-label="QuickRent home" class="logo-mark logo-mark--login {{ 'logo-mark--customer' if customer_entry else 'logo-mark--admin' }}">
+<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 21h3a2 2 0 1 1 4 0h6a2 2 0 1 1 4 0h7v-4l-3-1-2.5-5h-9L11 16l-5 1v4z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+        <h1>QuickRent</h1>
+        <p>{{ 'Sign in to view your bookings' if customer_entry else 'Sign in to your QuickRent account' }}</p>
       </div>
 
       <section class="auth-card" aria-label="Sign-in form">
@@ -65,16 +58,15 @@
           <summary>Trouble signing in?</summary>
           <p>Use the email you registered with. If you just registered, confirm your email first and check spam if the link isn’t in your inbox.</p>
         </details>
-        <div class="qr-entry-links">
+        <p class="auth-switch qr-entry-links">
           {% if customer_entry %}
           <a href="{{ url_for('customer_register') }}">Create a rider account</a>
           {% else %}
           <a href="{{ url_for('shop_register') }}">Register a rental shop</a>
           {% endif %}
           <a href="{{ url_for('marketplace') }}">Browse without signing in</a>
-        </div>
+        </p>
       </section>
-    </div>
   </main>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* Cache only the offline document. Requests and responses containing user state
    always remain outside the service worker's Cache Storage. */
-const CACHE = 'quickrent-offline-v1';
+const CACHE = 'quickrent-offline-v2';
 const OFFLINE = '/static/pwa/offline.html';
 
 self.addEventListener('install', event => {

@@ -4,7 +4,7 @@
 {% block title %}QuickRent · Nearby vehicle rentals{% endblock %}
 {% block content %}
 {% if notice %}<p class="market-card" role="status">{{ notice }}</p>{% endif %}
-<section class="market-hero"><div><p class="market-kicker">The local rental marketplace</p><h1>Find the keys<br>to your next ride.</h1><p>Compare nearby cars, bikes and scooters from local rental shops. See the price and read verified feedback before you book.</p>{% if not marketplace_disabled %}<a href="{{ url_for('shop_register') }}" class="market-hero-link">List your rental shop <span aria-hidden="true">→</span></a>{% endif %}</div><div aria-hidden="true" class="market-road"><span></span><span></span><span></span></div></section>
+<section class="market-hero"><div><p class="market-kicker">The local rental marketplace</p><h1>Find a rental vehicle</h1><p>Compare nearby cars, bikes and scooters from local rental shops. See the price and read verified feedback before you book.</p>{% if not marketplace_disabled %}<a href="{{ url_for('shop_register') }}" class="market-hero-link">List your rental shop <span aria-hidden="true">→</span></a>{% endif %}</div></section>
 {% if not marketplace_disabled %}
 <form class="market-filters" method="get" action="{{ url_for('marketplace') }}" data-location-fields aria-label="Vehicle filters">
   <label class="market-filter-keyword">Search vehicles or shops
