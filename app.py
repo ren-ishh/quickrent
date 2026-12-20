@@ -204,6 +204,25 @@ def sidebar_component():
 # ADMIN PORTAL PAGES
 # ══════════════════════════════════════
 @app.get('/')
+def role_home():
+    return render_template('role_home.html')
+
+@app.get('/browse')
+def browse_published_vehicles():
+    if 'customer' in session:
+        return redirect(url_for('customer_vehicles'))
+    # Only the opt-in public marketplace projection is suitable for guests.
+    # Never fall back to the private/legacy inventory table.
+    try:
+        public = create_client(SUPABASE_URL, SUPABASE_KEY)
+        vehicles = public.table('marketplace_vehicles').select(
+            'name,type,daily_rate'
+        ).eq('status', 'available').order('name').limit(40).execute().data or []
+    except Exception:
+        app.logger.warning('Public QuickRent inventory is currently unavailable')
+        return render_template('guest_vehicles.html', vehicles=[], unavailable=True), 503
+    return render_template('guest_vehicles.html', vehicles=vehicles, unavailable=False)
+
 @app.get('/demo')
 def sample_role_demo():
     # Standalone sample data; no session, database or payment access.
