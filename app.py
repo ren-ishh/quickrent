@@ -207,6 +207,26 @@ def sidebar_component():
 # ══════════════════════════════════════
 # ADMIN PORTAL PAGES
 # ══════════════════════════════════════
+# Older homepages and bookmarks still point to these entry pages.
+# Only redirect anonymous navigation. Never create a privileged session.
+DEMO_LINKS = {
+    '/browse': 'customer',
+    '/customer/login': 'customer',
+    '/customer/register': 'customer',
+    '/customer/dashboard': 'customer',
+    '/customer/vehicles': 'customer',
+    '/login': 'shop-owner',
+    '/vehicles': 'shop-owner',
+    '/dashboard': 'admin',
+}
+
+@app.before_request
+def redirect_demo_links():
+    if request.method in ('GET', 'HEAD') and not (session.get('user') or session.get('customer')):
+        role = DEMO_LINKS.get(request.path.rstrip('/'))
+        if role:
+            return redirect(url_for('role_home') + '#/' + role)
+
 @app.get('/')
 def role_home():
     return sample_role_demo()
@@ -230,7 +250,9 @@ def browse_published_vehicles():
 @app.get('/demo')
 def sample_role_demo():
     # Standalone sample data; no session, database or payment access.
-    return app.send_static_file('demo/index.html')
+    response = app.send_static_file('demo/index.html')
+    response.cache_control.no_store = True
+    return response
 
 @app.route('/dashboard')
 @login_required
