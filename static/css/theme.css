@@ -429,13 +429,5 @@ header { backdrop-filter: saturate(140%) blur(12px); }
   display: inline-block;
   font: 800 1em/1.2 "Plus Jakarta Sans", system-ui, sans-serif;
   letter-spacing: -.055em;
-  transform: skewX(-5deg);
 }
-.qr-wordmark span { color: #2554e5; }
-html.dark .qr-wordmark span, #sidebar .qr-wordmark span { color: #91baff; }
-body .logo-mark, #sidebar .logo-mark, html.dark body .logo-mark {
-  flex-shrink: 0;
-  background: linear-gradient(140deg, #346bff, #183ac4);
-  box-shadow: inset 0 1px 0 #ffffff40, 0 4px 12px #204bcc26;
-}
-body .logo-mark svg { width: 86%; height: 86%; }
+.logo-mark { flex-shrink: 0; }

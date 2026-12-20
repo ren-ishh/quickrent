@@ -8,22 +8,21 @@
 <style>
   body{margin:0;background:var(--bg-page,#f5f5f5);color:var(--text-main,#171717);font:16px/1.5 system-ui,sans-serif}
   main{min-height:90vh;min-height:90dvh;display:grid;place-content:center;justify-items:center;gap:1.4rem;width:100%}
-  .wordmark{display:grid;justify-items:center;gap:.8rem}
-  .wordmark h1{margin:0;font-size:2.6rem;letter-spacing:-.04em}
-  .wordmark .logo-mark{width:72px;height:72px;border-radius:21px}
-  .wordmark .logo-mark svg{width:60px;height:60px}
-  nav{display:grid;gap:.65rem;width:min(82vw,300px)}
-  nav a{display:grid;place-items:center;min-height:54px;padding:0 .75rem;text-align:center;text-decoration:none;border:1px solid #2b2b2b;border-radius:14px;background:#2b2b2b;color:#fff;font-weight:650}
-  nav a:first-child{background:#2554e5;border-color:#2554e5}
+  .wordmark{display:flex;align-items:center;gap:.65rem}
+  .wordmark h1{margin:0;font-size:1.9rem;letter-spacing:-.04em}
+  .wordmark .logo-mark{width:42px;height:42px;border-radius:11px}
+  .wordmark .logo-mark svg{width:34px;height:34px}
+  nav{display:grid;gap:.65rem;width:min(82vw,270px)}
+  nav a{display:grid;place-items:center;min-height:48px;padding:0 .75rem;text-align:center;text-decoration:none;border:1px solid #2b2b2b;border-radius:10px;background:#2b2b2b;color:#fff;font-weight:650}
   nav a:hover{background:#444}
-  nav a:focus-visible{outline:3px solid #536b8b;outline-offset:2px}
+  nav a:focus-visible{outline:3px solid var(--text-muted);outline-offset:2px}
 </style>
 </head>
 <body>
 <main>
   <div class="wordmark">
     <span class="logo-mark logo-mark--admin" aria-hidden="true">{% include 'components/brand_icon.html' %}</span>
-    <h1><span class="qr-wordmark">Quick<span>Rent</span></span></h1>
+    <h1><span class="qr-wordmark">QuickRent</span></h1>
   </div>
   <nav aria-label="QuickRent areas">
     <a href="{{ url_for('customer_dashboard') }}">Customer</a>
