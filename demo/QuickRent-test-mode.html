@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>QuickRent · Test mode</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#171717;background:#f5f5f5;font:16px/1.5 system-ui,sans-serif}
+main{width:min(100% - 2rem,650px);margin:2rem auto 4rem}h1,h2,h3,p{margin:0}h1{font-size:1.65rem;letter-spacing:-.04em}h2{font-size:1.25rem;letter-spacing:-.02em}h3{font-size:1rem}.muted{color:#575757}
+header{display:flex;align-items:center;gap:.8rem;margin-bottom:.9rem}
+.mark{background:#2b2b2b;color:white;border-radius:10px;display:grid;place-items:center;width:46px;height:46px;flex:none}
+.mark svg{width:32px;height:32px}.pill{display:inline-block;background:#e9edf2;color:#314965;font-size:.8rem;font-weight:700;padding:.15rem .55rem;border-radius:999px}
+.notice{padding:.8rem 1rem;background:#e9edf2;border-radius:10px;color:#26394f;margin-bottom:1rem}
+nav{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}button{font:inherit;font-weight:650;background:#fff;color:#222;border:1px solid #aaa;min-height:44px;padding:.45rem .75rem;border-radius:8px;cursor:pointer}
+nav button{flex:1 0 auto}button:hover{background:#ececec}button[aria-pressed=true],.primary{background:#2b2b2b;color:#fff;border-color:#2b2b2b}
+button[aria-pressed=true]:hover,.primary:hover{background:#444}button:disabled{cursor:default;opacity:.65}button:focus-visible, summary:focus-visible{outline:3px solid #536b8b;outline-offset:2px}
+.panel{background:#fff;border:1px solid #dedede;border-radius:12px;padding:1rem;margin:.7rem 0}
+.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem}.row + .row{margin-top:.65rem;padding-top:.65rem;border-top:1px solid #e5e5e5}
+.activities{padding-left:1.15rem;margin:.7rem 0 0}.activities li{margin:.35rem 0}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.5rem;margin-top:.75rem}.metric{padding:.5rem .65rem;background:#f5f5f5;border-radius:7px}.metric strong{display:block;font-size:1.22rem}
+#feedback:empty{display:none}#feedback{margin:.7rem 0;color:#314965;font-weight:600}
+footer{margin-top:1.2rem}.actions{display:flex;flex-wrap:wrap;gap:.4rem}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M4 21h3a2 2 0 1 1 4 0h6a2 2 0 1 1 4 0h7v-4l-3-1-2.5-5h-9L11 16l-5 1v4z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div><h1>QuickRent</h1><span class="pill">Test mode</span></div>
+  </header>
+  <p class="notice">Choose a role without signing in. Only sample vehicles and bookings are used. Nothing is sent to QuickRent.</p>
+  <nav aria-label="Choose a test role">
+    <button type="button" data-role="customer" aria-pressed="false">Customer</button>
+    <button type="button" data-role="owner" aria-pressed="false">Shop Owner</button>
+    <button type="button" data-role="admin" aria-pressed="false">Admin Panel</button>
+  </nav>
+  <div id="feedback" role="status" aria-atomic="true"></div>
+  <section id="view" aria-label="Test workspace">
+    <div class="panel"><h2>Try a booking from both sides</h2><p class="muted">Request a rental as Customer, accept it as Shop Owner, then see both actions in Admin Panel.</p></div>
+  </section>
+  <footer><button type="button" id="reset">Reset sample data</button><p class="muted">Changes are kept only in this tab and cleared when you reload.</p></footer>
+  <noscript><p>Enable JavaScript in your browser to try the interactive demo.</p></noscript>
+</main>
+<script>
+'use strict';
+const inventory = [
+  {id:'scooter', name:'City Scooter', price:350, type:'Scooter'},
+  {id:'bike', name:'Street Bike', price:650, type:'Bike'},
+  {id:'car', name:'Compact Car', price:1250, type:'Car'}
+];
+const labels = {pending:'Awaiting approval', approved:'Approved', declined:'Declined', cancelled:'Cancelled', completed:'Completed'};
+const roleNames = {customer:'Customer',owner:'Shop Owner',admin:'Admin Panel'};
+const open = ['pending','approved'];
+const view = document.querySelector('#view');
+const feedback = document.querySelector('#feedback');
+let role = null;
+let bookings, activity, nextId;
+function reset() {
+  bookings = [{id:1, vehicle:'bike', status:'pending'}];
+  activity = [{role:'Customer', text:'Requested Street Bike · QR-001'}];
+  nextId = 2;
+}
+function reference(b) { return 'QR-' + String(b.id).padStart(3, '0'); }
+function vehicle(id) { return inventory.find(v=>v.id===id); }
+function reserved(id) { return bookings.some(b=>b.vehicle===id && open.includes(b.status)); }
+function money(price) { return '₹' + price.toLocaleString('en-IN'); }
+function button(label,action,id,primary=false) {
+  return '<button type="button" data-action="'+action+'" data-id="'+id+'"'+(primary?' class="primary"':'')+'>'+label+'</button>';
+}
+function bookingRows(mode) {
+  if (!bookings.length) return '<p class="muted">No booking requests yet.</p>';
+  return [...bookings].reverse().map(b=>{
+    let controls='';
+    if (mode==='owner' && b.status==='pending') controls=button('Accept','approve',b.id,true)+button('Decline','decline',b.id);
+    else if (mode==='owner' && b.status==='approved') controls=button('Mark complete','complete',b.id,true);
+    else if (mode==='customer' && b.status==='pending') controls=button('Cancel request','cancel',b.id);
+    return '<div class="row"><div><h3>'+vehicle(b.vehicle).name+'</h3><p class="muted">'+reference(b)+' · '+labels[b.status]+'</p></div><div class="actions">'+controls+'</div></div>';
+  }).join('');
+}
+function fleet(customer) {
+  return inventory.map(v=>'<div class="row"><div><h3>'+v.name+'</h3><p class="muted">'+v.type+' · '+money(v.price)+' / day</p></div>'+
+    (reserved(v.id)?'<span class="pill">Reserved</span>': customer?button('Request '+v.name,'request',v.id,true):'<span class="pill">Available</span>')+'</div>').join('');
+}
+function render() {
+  if (!role) return;
+  document.querySelectorAll('[data-role]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===role)));
+  let content = '<h2 id="work-heading" tabindex="-1">'+roleNames[role]+'</h2>';
+  if (role==='customer') content += '<div class="panel"><h3>Available fleet · Local Garage</h3>'+fleet(true)+'</div><div class="panel"><h3>My bookings</h3>'+bookingRows(role)+'</div>';
+  if (role==='owner') content += '<p class="muted">Local Garage · Demo storefront</p><div class="panel"><h3>Incoming bookings</h3>'+bookingRows(role)+'</div><div class="panel"><h3>Your fleet</h3>'+fleet(false)+'</div>';
+  if (role==='admin') {
+    const stats=[['Vehicles',inventory.length],['Awaiting approval',bookings.filter(b=>b.status==='pending').length],['Completed',bookings.filter(b=>b.status==='completed').length]];
+    content += '<p class="muted">Read-only view of customer and shop activity.</p><div class="panel"><h3>Marketplace overview</h3><div class="metrics">'+stats.map(([label,count])=>'<div class="metric"><strong>'+count+'</strong>'+label+'</div>').join('')+'</div></div><div class="panel"><h3>Bookings across roles</h3>'+bookingRows(role)+'</div><div class="panel"><h3>Activity log</h3><ol class="activities">'+[...activity].reverse().map(e=>'<li><strong>'+e.role+'</strong> · '+e.text+'</li>').join('')+'</ol></div>';
+  }
+  view.innerHTML=content; // Only fixed sample text, enumerated statuses and numeric IDs.
+}
+function apply(action,id) {
+  if (role==='customer' && action==='request' && vehicle(id) && !reserved(id)) {
+    const b={id:nextId++,vehicle:id,status:'pending'};
+    bookings.push(b);
+    return 'Requested '+vehicle(id).name+' · '+reference(b);
+  }
+  const b=bookings.find(row=>String(row.id)===id);
+  if (!b) return null;
+  const transitions = {
+    approve:['owner','pending','approved','Accepted'],
+    decline:['owner','pending','declined','Declined'],
+    complete:['owner','approved','completed','Completed'],
+    cancel:['customer','pending','cancelled','Cancelled']
+  };
+  if (!Object.hasOwn(transitions,action)) return null;
+  const [actor,from,to,label]=transitions[action];
+  if (role!==actor || b.status!==from) return null;
+  b.status=to;
+  return label+' '+vehicle(b.vehicle).name+' · '+reference(b);
+}
+document.querySelector('nav').addEventListener('click',event=>{
+  const choice=event.target.closest('button[data-role]');
+  if (!choice || !Object.hasOwn(roleNames,choice.dataset.role)) return;
+  role=choice.dataset.role;
+  feedback.textContent='';
+  render();
+  document.querySelector('#work-heading').focus();
+});
+view.addEventListener('click',event=>{
+  const target=event.target.closest('button[data-action]');
+  if (!target) return;
+  const message=apply(target.dataset.action,target.dataset.id);
+  if (message===null) return;
+  activity.push({role:roleNames[role],text:message});
+  render();
+  feedback.textContent=message+'.';
+  document.querySelector('#work-heading').focus();
+});
+document.querySelector('#reset').addEventListener('click',()=>{
+  reset();
+  render();
+  feedback.textContent='Sample data reset.';
+});
+reset();
+</script>
+</body>
+</html>
