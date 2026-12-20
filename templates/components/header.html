@@ -10,9 +10,9 @@
 
   <a href="/dashboard" class="header-brand" aria-label="QuickRent home">
     <span class="logo-mark logo-mark--small logo-mark--admin" aria-hidden="true">
-<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 21h3a2 2 0 1 1 4 0h6a2 2 0 1 1 4 0h7v-4l-3-1-2.5-5h-9L11 16l-5 1v4z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+{% include 'components/brand_icon.html' %}
     </span>
-    <span class="header-brand-name">QuickRent</span>
+    <span class="header-brand-name"><span class="qr-wordmark">Quick<span>Rent</span></span></span>
   </a>
   <span class="header-divider" aria-hidden="true">/</span>
   <h1 class="text-[15px] font-semibold shrink-0" style="color:var(--text-primary);">{{ page_title }}</h1>

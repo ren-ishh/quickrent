@@ -25,12 +25,7 @@
     background: #fff; border-bottom: 1px solid #efefef;
   }
   .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-  .brand-mark {
-    width: 34px; height: 34px; border-radius: 10px; background: #111;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .brand-mark svg { width: 20px; height: 20px; stroke: #fff; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .brand-name { font-size: 16px; font-weight: 800; color: #111; letter-spacing: -0.04em; }
+  .brand-name { font-size: 20px; font-weight: 800; color: #111; letter-spacing: -0.04em; }
   .topbar-actions { display: flex; align-items: center; gap: 8px; }
   .account-btn { width:34px; height:34px; flex:0 0 auto; display:grid; place-items:center; border-radius:50%; background:#ededed; color:#222; text-decoration:none; font-size:12px; font-weight:800; border:1px solid #e3e3e3; }
   .account-scrim { position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.28); opacity:0; visibility:hidden; transition:opacity .18s ease,visibility .18s; }
@@ -149,6 +144,8 @@
 
   /* ── MAP PREVIEW ── */
   .map-section { padding: 0 16px; }
+  /* Keep Leaflet panes below page navigation and map actions. */
+  .map-wrap, #minimap { isolation: isolate; }
   .map-wrap {
     border-radius: 20px; overflow: hidden; height: 180px;
     position: relative; border: 1.5px solid #ebebeb;
@@ -276,9 +273,7 @@
   @media (max-width:390px) {
     #topbar { padding-left:12px; padding-right:12px; }
     .brand { gap:8px; flex:0 1 auto; min-width:0; }
-    .brand-mark { width:36px; height:36px; flex:0 0 36px; border-radius:10px; }
-    .brand-mark svg { width:23px; height:23px; }
-    .brand-name { font-size:15px; white-space:nowrap; }
+    .brand-name { font-size:18px; white-space:nowrap; }
     .topbar-actions { gap:5px; flex:0 0 auto; }
     .topbar-actions .icon-btn, .topbar-actions .account-btn { width:32px; height:32px; }
     .hero { padding-inline:16px; }
@@ -336,10 +331,10 @@
 <!-- ── TOP BAR ── -->
 <div id="topbar">
   <a href="/customer/dashboard" class="brand">
-    <div class="brand-mark">
-      <svg viewBox="0 0 32 32"><path d="M4 21h3a2 2 0 1 1 4 0h6a2 2 0 1 1 4 0h7v-4l-3-1-2.5-5h-9L11 16l-5 1v4z"/></svg>
+    <div class="logo-mark">
+      {% include 'components/brand_icon.html' %}
     </div>
-    <span class="brand-name">QuickRent</span>
+    <span class="brand-name"><span class="qr-wordmark">Quick<span>Rent</span></span></span>
   </a>
   <div class="topbar-actions">
     <a href="/customer/bookings" class="icon-btn" title="My bookings" aria-label="My bookings">

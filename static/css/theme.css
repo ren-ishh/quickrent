@@ -74,7 +74,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 #sidebar [style*="border"] { border-color: rgba(255,255,255,.11) !important; }
 #sidebar [style*="text-primary"], #sidebar [style*="text-secondary"] { color: inherit !important; }
 #sidebar > div:first-child { padding: 22px 20px !important; }
-#sidebar > div:first-child > div:first-child { border-radius: 6px !important; background: #f1f1f1 !important; color: #111 !important; font-family: "SFMono-Regular", Consolas, ui-monospace, monospace; font-size: 12px; letter-spacing: -.06em; }
 #sidebar nav { padding: 16px 12px !important; gap: 3px !important; }
 #sidebar .nav-item { min-height: 42px; padding: 10px 12px !important; border-radius: 5px !important; color: rgba(236,241,233,.67); }
 #sidebar .nav-item:hover { background: rgba(255,255,255,.08); color: #fff; }
@@ -419,3 +418,24 @@ header { backdrop-filter: saturate(140%) blur(12px); }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("../fonts/jakarta-800.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+.qr-wordmark {
+  display: inline-block;
+  font: 800 1em/1.2 "Plus Jakarta Sans", system-ui, sans-serif;
+  letter-spacing: -.055em;
+  transform: skewX(-5deg);
+}
+.qr-wordmark span { color: #2554e5; }
+html.dark .qr-wordmark span, #sidebar .qr-wordmark span { color: #91baff; }
+body .logo-mark, #sidebar .logo-mark, html.dark body .logo-mark {
+  flex-shrink: 0;
+  background: linear-gradient(140deg, #346bff, #183ac4);
+  box-shadow: inset 0 1px 0 #ffffff40, 0 4px 12px #204bcc26;
+}
+body .logo-mark svg { width: 86%; height: 86%; }
