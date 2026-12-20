@@ -13,11 +13,7 @@ from werkzeug.utils import secure_filename
 app = Flask(__name__)
 app.secret_key = FLASK_SECRET_KEY
 
-if __name__ == '__main__' and os.getenv('QUICKRENT_PREVIEW', '1') == '1':
-    from preview import setup_preview
-    db = setup_preview(app)
-else:
-    db: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+db: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # ══════════════════════════════════════
 # GLOBAL VARIABLES FOR ALL HTML TEMPLATES
@@ -207,29 +203,9 @@ def sidebar_component():
 # ══════════════════════════════════════
 # ADMIN PORTAL PAGES
 # ══════════════════════════════════════
-# Older homepages and bookmarks still point to these entry pages.
-# Only redirect anonymous navigation. Never create a privileged session.
-DEMO_LINKS = {
-    '/browse': 'customer',
-    '/customer/login': 'customer',
-    '/customer/register': 'customer',
-    '/customer/dashboard': 'customer',
-    '/customer/vehicles': 'customer',
-    '/login': 'shop-owner',
-    '/vehicles': 'shop-owner',
-    '/dashboard': 'admin',
-}
-
-@app.before_request
-def redirect_demo_links():
-    if request.method in ('GET', 'HEAD') and not (session.get('user') or session.get('customer')):
-        role = DEMO_LINKS.get(request.path.rstrip('/'))
-        if role:
-            return redirect(url_for('role_home') + '#/' + role)
-
 @app.get('/')
 def role_home():
-    return sample_role_demo()
+    return render_template('role_home.html')
 
 @app.get('/browse')
 def browse_published_vehicles():
@@ -247,16 +223,11 @@ def browse_published_vehicles():
         return render_template('guest_vehicles.html', vehicles=[], unavailable=True), 503
     return render_template('guest_vehicles.html', vehicles=vehicles, unavailable=False)
 
-@app.get('/demo')
-def sample_role_demo():
-    # Standalone sample data; no session, database or payment access.
-    response = app.send_static_file('demo/index.html')
-    response.cache_control.no_store = True
-    return response
-
 @app.route('/dashboard')
-@login_required
 def dashboard():
+    if not session.get('user'):
+        return render_template('dashboard.html',
+            total_vehicles=0, total_revenue=0, monthly_revenue=0, available_vehicles=0, rented_vehicles=0, maintenance_vehicles=0, active_bookings=0, pending_bookings=0, overdue_bookings=0, recent_bookings=[])
     try:
         current_month = datetime.now().strftime('%Y-%m')
         # Fetch status-only rows once per collection instead of making seven
@@ -305,8 +276,10 @@ def bookings():
         return render_template('bookings.html')
 
 @app.route('/vehicles')
-@login_required
 def vehicles():
+    if not session.get('user'):
+        return render_template('vehicles.html',
+            vehicles=[], active_filter='all')
     try:
         type_filter = request.args.get('type', 'all')
         query = db.table('vehicles').select('*').order('created_at', desc=True)
@@ -586,8 +559,10 @@ def delete_admin_booking(booking_id):
 # CUSTOMER PORTAL PAGES
 # ══════════════════════════════════════
 @app.route('/customer/dashboard')
-@customer_login_required
 def customer_dashboard():
+    if not session.get('customer'):
+        return render_template('customer/dashboard.html',
+            active_bookings=[], past_bookings=[], total_spent=0, total_bookings=0, nearby_vehicles=[], current_page='home')
     try:
         customer_id = session['customer']['id']
         bookings = db.table('bookings').select('*, vehicles(name, type, daily_rate, brand, year)').eq('customer_id', customer_id).order('created_at', desc=True).execute()

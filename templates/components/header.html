@@ -110,7 +110,7 @@
         </div>
 
         <div style="border-top:1px solid var(--border);" class="py-1">
-          <a href="/logout"
+          <a href="{{ '/logout' if user else '/login' }}"
              class="flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors"
              style="color:#dc2626;"
              onmouseover="this.style.background='#fee2e2'"
@@ -118,7 +118,7 @@
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"/>
             </svg>
-            {{ 'Switch role' if config.PREVIEW else 'Sign Out' }}
+            {{ 'Sign Out' if user else 'Sign in' }}
           </a>
         </div>
 
@@ -126,3 +126,7 @@
     </div>
     </div>
 </header>
+
+{% if not user %}
+<div style="padding:12px 20px;text-align:center">Guest access · <a href="/login" style="text-decoration:underline">Sign in to view and manage your records</a></div>
+{% endif %}

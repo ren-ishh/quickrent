@@ -25,17 +25,10 @@
     <h1>QuickRent</h1>
   </div>
   <nav aria-label="QuickRent areas">
-    {% if config.PREVIEW %}
     <a href="{{ url_for('customer_dashboard') }}">Customer</a>
-    <a href="{{ url_for('vehicles') }}">Shop Owner</a>
-    <a href="{{ url_for('dashboard') }}">Admin Panel</a>
-    {% else %}
-    <a href="{{ url_for('browse_published_vehicles') }}">Customer</a>
-    <a href="/login">Shop Owner</a>
+    <a href="/vehicles">Shop Owner</a>
     <a href="/dashboard">Admin Panel</a>
-    {% endif %}
   </nav>
-  {% if config.PREVIEW %}<small>Local preview · Read-only sample data</small>{% endif %}
 </main>
 </body>
 </html>

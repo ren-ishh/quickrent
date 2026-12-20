@@ -363,15 +363,15 @@
   </div>
   <div class="account-identity">
     <div class="account-avatar-large" aria-hidden="true">{{ (customer.name or 'U')[0]|upper if customer else 'U' }}</div>
-    <div class="account-name">{{ customer.name if customer and customer.name else 'QuickRent member' }}</div>
-    <div class="account-email">{{ customer.email if customer and customer.email else 'Email unavailable' }}</div>
+    <div class="account-name">{{ customer.name if customer and customer.name else 'Guest' }}</div>
+    <div class="account-email">{{ customer.email if customer and customer.email else '' }}</div>
   </div>
   <nav class="account-links" aria-label="Account links">
     <a class="account-link" href="/customer/profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profile &amp; settings</a>
     <a class="account-link" href="/customer/bookings"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 10h18"/></svg>My bookings</a>
     <a class="account-link" href="/customer/wishlist"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>Saved vehicles</a>
   </nav>
-  <a class="account-signout" href="/customer/logout">{{ 'Switch role' if config.PREVIEW else 'Sign out' }}</a>
+  <a class="account-signout" href="{{ '/customer/logout' if customer else '/customer/login' }}">{{ 'Sign out' if customer else 'Sign in' }}</a>
 </aside>
 
 <main>
