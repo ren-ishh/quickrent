@@ -60,7 +60,7 @@ document.querySelectorAll('.review-form').forEach(form => form.addEventListener(
   const button = form.querySelector('button[type="submit"]');
   button.disabled = true;
   try {
-    const response = await fetch('/api/customer/review/submit', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({booking_id:form.dataset.bookingId, vehicle_id:form.dataset.vehicleId, rating:form.elements.rating.value, comment:form.elements.comment.value})});
+    const response = await fetch('/api/customer/review/submit', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({booking_id:form.dataset.bookingId, vehicle_id:form.dataset.vehicleId, rating:Number(form.elements.rating.value), comment:form.elements.comment.value})});
     const result = await response.json();
     if (!response.ok || !result.success) throw new Error(result.error || 'Could not submit review.');
     location.reload();

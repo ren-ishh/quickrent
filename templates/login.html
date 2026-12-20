@@ -29,6 +29,9 @@
       {% endif %}
 
       <form class="auth-form" method="POST" action="/login">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
+        {% for message in get_flashed_messages() %}<p role="status">{{ message }}</p>{% endfor %}
+
 
         <div class="auth-field">
           <label for="email">Email address</label>
@@ -49,7 +52,7 @@
           Sign In
         </button>
 
-        <p class="auth-switch">Don't have an account? <a href="/customer/register">Sign up here</a></p>
+        <p class="auth-switch"><a href="/shop/register">Register a shop</a> · <a href="/customer/register">Create a customer account</a></p>
 
       </form>
 

@@ -14,7 +14,7 @@
 
     <div class="auth-heading">
       <div class="logo-mark logo-mark--login logo-mark--customer" aria-hidden="true">
-<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 21h3a2 2 0 1 1 4 0h6a2 2 0 1 1 4 0h7v-4l-3-1-2.5-5h-9L11 16l-5 1v4z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+{% include 'components/brand_icon.html' %}
       </div>
       <h1>Create account</h1>
       <p>Join QuickRent to book vehicles</p>
@@ -25,7 +25,7 @@
       {% if success %}
       <div class="auth-message auth-message--success" role="status">
         {{ success }}
-        <a href="/login">Sign in now →</a>
+        <a href="/customer/login">Sign in now →</a>
       </div>
       {% endif %}
 
@@ -36,25 +36,26 @@
       {% endif %}
 
       <form class="auth-form auth-form--compact" method="POST" action="/customer/register">
+        <input type="hidden" name="form_token" value="{{ form_token }}">
 
         <div class="auth-field">
           <label for="register-name">Full name</label>
-          <input id="register-name" name="name" type="text" required placeholder="Rahul Kumar" autocomplete="name" class="auth-input"/>
+          <input id="register-name" name="name" value="{{ entered.get('name', '') }}" type="text" required placeholder="Rahul Kumar" autocomplete="name" class="auth-input"/>
         </div>
 
         <div class="auth-field">
           <label for="register-email">Email address</label>
-          <input id="register-email" name="email" type="email" required placeholder="rahul@gmail.com" autocomplete="email" class="auth-input"/>
+          <input id="register-email" name="email" value="{{ entered.get('email', '') }}" type="email" required placeholder="rahul@gmail.com" autocomplete="email" class="auth-input"/>
         </div>
 
         <div class="auth-field">
           <label for="register-phone">Phone number</label>
-          <input id="register-phone" name="phone" type="tel" placeholder="+91 98100 00000" autocomplete="tel" class="auth-input"/>
+          <input id="register-phone" name="phone" value="{{ entered.get('phone', '') }}" type="tel" placeholder="+91 98100 00000" autocomplete="tel" class="auth-input"/>
         </div>
 
         <div class="auth-field">
           <label for="register-city">City</label>
-          <input id="register-city" name="city" type="text" placeholder="Delhi" autocomplete="address-level2" class="auth-input"/>
+          <input id="register-city" name="city" value="{{ entered.get('city', '') }}" type="text" placeholder="Delhi" autocomplete="address-level2" class="auth-input"/>
         </div>
 
         <div class="auth-field">
@@ -74,7 +75,7 @@
       </form>
 
       <p class="auth-switch">
-        Already have an account? <a href="/login">Sign in</a>
+        Already have an account? <a href="/customer/login">Sign in</a>
       </p>
 
     </section>

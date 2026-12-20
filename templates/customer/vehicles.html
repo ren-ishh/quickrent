@@ -11,6 +11,8 @@
   <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin/>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <style>
+  :root { --bg-input:#f3f3f3; --text-main:#171717; }
+  html.dark { --bg-input:#282828; --text-main:#fafafa; }
   /* ═══════════════════════════════════════════
      BASE
   ═══════════════════════════════════════════ */
@@ -316,14 +318,6 @@
   .bk-detail-card { display:grid; grid-template-columns:1fr auto; gap:10px; padding:15px; border:1px solid #e8e8e8; border-radius:15px; margin:0 0 14px; }
   .bk-detail-card strong { font-size:14px; }
   .bk-detail-card span { color:#777; font-size:12px; }
-  #nearbyShops { margin:18px 0 24px; }
-  .shop-list { display:grid; gap:9px; }
-  .shop-card { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; border:1px solid #e8e8e8; border-radius:13px; }
-  .shop-card strong { display:block; font-size:13px; }
-  .shop-card small { display:block; color:#777; font-size:11px; margin-top:3px; }
-  .shop-select { flex:0 0 auto; padding:8px 11px; border-radius:999px; background:#111; color:#fff; font-size:11px; font-weight:700; }
-  .shop-message { padding:12px; border-radius:12px; background:#f5f5f5; color:#666; font-size:12px; }
-
   /* vehicle hero in booking sheet */
   #bkHero {
     display: flex; align-items: center; gap: 14px;
@@ -433,6 +427,7 @@
   .bk-btn:active { transform: scale(0.98); background: #222; }
   .bk-btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
   .bk-cancel {
+    border:0; background:none; font-family:inherit; width:100%;
     display: block; text-align: center; margin-top: 12px;
     font-size: 14px; font-weight: 600; color: #999; cursor: pointer; padding: 4px;
     transition: color 0.15s;
@@ -457,13 +452,11 @@
   html.dark #bkSheet, html.dark #bkFooter { background:#000; }
   html.dark #bkHero { background:#111 !important; }
   html.dark #bkHandle { background:#444; }
-  html.dark .bk-detail-card, html.dark .shop-card { background:#0b0b0b; border-color:#303030; }
-  html.dark .bk-detail-card span, html.dark .shop-card small { color:#aaa; }
-  html.dark .shop-message { background:#161616; color:#bbb; }
+  html.dark .bk-detail-card { background:#0b0b0b; border-color:#303030; }
+  html.dark .bk-detail-card span { color:#aaa; }
   html.dark .vehicle-search { background:#252525; border-color:#383838; color:#f4f4f4; }
   html.dark .vehicle-search:focus { background:#1a1a1a; border-color:#777; }
   html.dark .vehicle-search-empty { color:#aaa; }
-  html.dark .shop-select { background:#f2f2f2; color:#111; }
   html.dark #bkErr { background:#251616; border-color:#482929; color:#ff9b9b; }
   html.dark #bkThumb { background:#292929 !important; color:#f5f5f5 !important; }
   html.dark .fare-row, html.dark .fare-row span:last-child { color:#aaa; }
@@ -507,7 +500,7 @@
     <div class="search-bar-badge">{{ vehicles|length }}</div>
   </button>
   <a href="/customer/profile" class="avatar-btn">
-    {{ (customer.name or 'U')[0]|upper }}
+    {{ (customer.name or 'U')[0]|upper if customer else 'Q' }}
   </a>
   <button class="map-theme-btn" id="themeToggle" onclick="toggleTheme()" title="Toggle dark mode" aria-label="Toggle dark mode">
     <svg id="iconSun" class="hidden" viewBox="0 0 24 24"><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/><circle cx="12" cy="12" r="4"/></svg>
@@ -517,6 +510,7 @@
 
 <!-- ══════════ FILTER CHIPS ══════════ -->
 <div id="filterBar">
+  <a class="chip" href="/customer/explore">Rental shops</a>
   <a href="/customer/vehicles?type=all&status={{ status_filter }}"
      class="chip {% if type_filter == 'all' and tier_filter == 'all' and body_style_filter == 'all' %}active{% endif %}">
     <span class="chip-emoji"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg></span> All
@@ -607,6 +601,7 @@
         </div>
         <div class="vinfo">
           <div class="vname">{{ v.name }}</div>
+          <div class="vmeta">{{ v.shop_name }}</div>
           <div class="vmeta">
             {{ v.type|capitalize }}
             {%- if v.brand %} &middot; {{ v.brand }}{% endif %}
@@ -628,8 +623,8 @@
     {% else %}
     <div class="vempty">
       <div class="vempty-icon"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></div>
-      <div class="vempty-title">No vehicles found</div>
-      <div class="vempty-sub">Try a different filter</div>
+      <div class="vempty-title">{{ "No vehicles to show" if catalog_message else "No vehicles found" }}</div>
+      <div class="vempty-sub" role="status">{{ catalog_message or "Try a different filter" }}</div>
     </div>
     {% endif %}
     {% if vehicles %}<div class="vehicle-search-empty" id="vehicleSearchEmpty" hidden>No vehicles match that search.</div>{% endif %}
@@ -669,14 +664,27 @@
 
     <div class="location-tools">
       <div class="bk-section">Pickup and drop-off</div>
-      <label class="location-field"><span>Pickup point</span><input id="pickupLocation" type="text" readonly placeholder="Choose a point on the map"/></label>
-      <label class="location-field"><span>Drop-off point</span><input id="dropoffLocation" type="text" readonly placeholder="Choose a point on the map"/></label>
+      <label class="location-field"><span>Pickup point</span><input id="pickupLocation" type="text" readonly placeholder="Choose a point or enter coordinates"/></label>
+      <label class="location-field"><span>Drop-off point</span><input id="dropoffLocation" type="text" readonly placeholder="Choose a point or enter coordinates"/></label>
       <div class="location-actions">
         <button class="location-action" type="button" onclick="useCurrentPickup()">Use my location</button>
         <button class="location-action" type="button" onclick="chooseMapPoint('pickup')">Choose pickup</button>
+        <button class="location-action" type="button" id="samePoint">Return at pickup</button>
         <button class="location-action" type="button" onclick="chooseMapPoint('dropoff')">Choose drop-off</button>
       </div>
-      <small class="route-attribution">Route estimate by OSRM · Map data © OpenStreetMap contributors</small>
+      <details id="manualRoute" class="location-tools">
+        <summary class="location-action">Enter coordinates manually</summary>
+        {% for key, title in [('pickup','Pickup'), ('dropoff','Drop-off')] %}
+        <fieldset><legend>{{ title }}</legend>
+          <label class="location-field"><span>Place name</span><input id="{{ key }}ManualName" maxlength="180" placeholder="Optional landmark"></label>
+          <label class="location-field"><span>Latitude</span><input id="{{ key }}ManualLat" type="number" step="any" min="-90" max="90" inputmode="decimal" placeholder="e.g. 18.52"></label>
+          <label class="location-field"><span>Longitude</span><input id="{{ key }}ManualLng" type="number" step="any" min="-180" max="180" inputmode="decimal" placeholder="e.g. 73.85"></label>
+          <button type="button" class="location-action" data-coordinate-kind="{{ key }}">Use {{ title|lower }} coordinates</button>
+        </fieldset>
+        {% endfor %}
+      </details>
+      <button type="button" id="roadEstimate" class="location-action" hidden>Get driving estimate from OSRM</button>
+      <small class="route-attribution">Driving estimate shares both points with OSRM. Map data © OpenStreetMap contributors.</small>
       <div id="routeSummary" aria-live="polite"></div>
     </div>
 
@@ -687,20 +695,15 @@
       <div class="fare-total"><span>Total</span><span id="fTotal">₹0</span></div>
     </div>
 
-    <div id="nearbyShops">
-      <div class="bk-section">Rental shops near pickup</div>
-      <div id="shopResults" class="shop-message" aria-live="polite">Choose your pickup location to find nearby rental shops.</div>
-      <small class="route-attribution">Shop listings from OpenStreetMap contributors</small>
-    </div>
-
-    <div id="bkErr"></div>
+    <div id="bkErr" role="alert"></div>
+    <a id="bkCheckBookings" class="location-action" href="{{ url_for('customer_bookings') }}" hidden>Check My Bookings</a>
     </section>
   </div>
 
   <div id="bkFooter">
     <button class="bk-btn" id="bkConfirm" onclick="bkPrimaryAction()">Proceed to booking</button>
     <button class="bk-cancel" id="bkBack" onclick="bkShowStep('details')" hidden>Back to vehicle details</button>
-    <span class="bk-cancel" onclick="bkClose()">Cancel</span>
+    <button class="bk-cancel" onclick="bkClose()">Cancel</button>
   </div>
 </div>
 
@@ -710,6 +713,8 @@
 window.addEventListener('DOMContentLoaded', function initVehicleMap() {
 /* ═══ DATA ═══ */
 const VEHICLES = {{ vehicles | tojson }};
+const RIDER_VERIFIED = {{ (customer is not none) | tojson }};
+const FOCUS_VEHICLE = {{ focus_vehicle|default(none) | tojson }};
 
 /* ═══ MAP ═══ */
 const DEFAULT = [20.5937, 78.9629];
@@ -737,6 +742,7 @@ let dropoffMarker = null;
 let selectedVehicle = null;
 let currentDistanceKm = null;
 let currentDurationMinutes = null;
+let bookingSubmission = "ready";
 
 function pinHTML(v, selected) {
   const icon = {
@@ -796,7 +802,12 @@ function pointLabel(point) {
 }
 
 function chooseMapPoint(kind) {
-  if (!HAS_MAP) { toast('The map is unavailable. Try reloading to choose a point.', 'warn'); return; }
+  if (!HAS_MAP) {
+    const manual = document.getElementById('manualRoute');
+    manual.open = true;
+    document.getElementById(kind + 'ManualLat').focus();
+    return;
+  }
   routeSelectTarget = kind;
   document.getElementById('mapPickHint').textContent = `Tap the map to choose the ${kind} point`;
   document.getElementById('mapPickHint').hidden = false;
@@ -814,8 +825,8 @@ function setRoutePoint(kind, point, promptNext = true) {
     if (kind === 'pickup') pickupMarker = marker; else dropoffMarker = marker;
   }
   document.getElementById('mapPickHint').hidden = true;
-  if (kind === 'pickup') loadNearbyShops(point);
   if (pickupPoint && dropoffPoint) {
+    document.getElementById('roadEstimate').hidden = false;
     calculateRouteDistance().then(() => {
       document.getElementById('bkOverlay').classList.add('show');
       document.getElementById('bkSheet').classList.add('show');
@@ -840,7 +851,7 @@ function useCurrentPickup() {
     setRoutePoint('pickup', point);
   }, () => {
     if (button) { button.disabled = false; button.textContent = 'Use my location'; }
-    toast('Could not read your location. Choose pickup on the map.', 'warn');
+    toast('Could not read your location. Choose pickup on the map or enter its coordinates.', 'warn');
   }, { enableHighAccuracy:false, maximumAge:300000, timeout:10000 });
 }
 
@@ -848,16 +859,18 @@ function greatCircleKm(a, b) {
   const radians = degrees => degrees * Math.PI / 180;
   const dLat = radians(b.lat - a.lat), dLng = radians(b.lng - a.lng);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, h))));
 }
 
-async function calculateRouteDistance() {
+async function calculateRouteDistance(useRoutingProvider = false) {
+  if (!pickupPoint || !dropoffPoint) return;
+  const from = pickupPoint, to = dropoffPoint;
   const summary = document.getElementById('routeSummary');
   summary.classList.add('show');
-  summary.textContent = 'Calculating driving distance…';
-  let distanceKm, durationMinutes, geometry, source = 'Road distance estimate';
-  try {
-    const coords = `${pickupPoint.lng},${pickupPoint.lat};${dropoffPoint.lng},${dropoffPoint.lat}`;
+  summary.textContent = useRoutingProvider ? 'Calculating driving distance…' : 'Estimating distance…';
+  let distanceKm = greatCircleKm(from, to), durationMinutes, geometry, source = 'Straight-line estimate';
+  if (useRoutingProvider) try {
+    const coords = `${from.lng},${from.lat};${to.lng},${to.lat}`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     let response;
@@ -865,14 +878,17 @@ async function calculateRouteDistance() {
     finally { clearTimeout(timeout); }
     if (!response.ok) throw new Error('Routing service unavailable');
     const data = await response.json();
-    if (data.code !== 'Ok' || !data.routes || !data.routes[0]) throw new Error('No driving route found');
-    distanceKm = data.routes[0].distance / 1000;
-    durationMinutes = Math.round(data.routes[0].duration / 60);
-    geometry = data.routes[0].geometry;
+    const route = data.routes?.[0];
+    if (data.code !== 'Ok' || !route || !Number.isFinite(route.distance) || route.distance < 0
+        || !Number.isFinite(route.duration) || route.duration < 0) throw new Error('No usable driving route found');
+    distanceKm = route.distance / 1000;
+    durationMinutes = Math.round(route.duration / 60);
+    if (route.geometry?.type === 'LineString' && Array.isArray(route.geometry.coordinates)) geometry = route.geometry;
+    source = 'Road distance estimate';
   } catch (_) {
-    distanceKm = greatCircleKm(pickupPoint, dropoffPoint);
     source = 'Straight-line estimate (driving route unavailable)';
   }
+  if (from !== pickupPoint || to !== dropoffPoint) return;
   currentDistanceKm = Number(distanceKm.toFixed(2));
   currentDurationMinutes = durationMinutes || null;
   if (HAS_MAP) {
@@ -907,16 +923,9 @@ function locateMe() {
   }, () => toast('Could not get location', 'warn'));
 }
 
-/* Auto-locate silently on load */
-navigator.geolocation && navigator.geolocation.getCurrentPosition(pos => {
-  const { latitude: lat, longitude: lng } = pos.coords;
-  if (HAS_MAP) userMark = L.marker([lat, lng], {
-    icon: L.divIcon({ className:'', html:'<div class="user-loc"></div>', iconAnchor:[9,9] }),
-    zIndexOffset: 1000
-  }).addTo(map);
-  if (HAS_MAP) map.setView([lat, lng], 13);
-  scatter(lat, lng);
-}, () => {/* silent fail - keep default */});
+if (HAS_MAP && Object.keys(markers).length) {
+  map.fitBounds(Object.values(markers).map(m => m.getLatLng()), {maxZoom:14, padding:[40,40]});
+}
 
 /* ═══ SHEET DRAG ═══ */
 const sheet  = document.getElementById('sheet');
@@ -1022,11 +1031,6 @@ vehicleSearch?.addEventListener('input', filterVehicleList, {passive:true});
 /* ═══ BOOKING SHEET ═══ */
 let selId = null, selRate = 0;
 
-const TS = {
-  car:     { bg:'#e8f0ff', color:'#2563eb' },
-  bike:    { bg:'#e8fdf2', color:'#059669' },
-  scooter: { bg:'#f5e8ff', color:'#7c3aed' }
-};
 const SVG = {
   car:     `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H3v-5l2.5-6h11L19 12v5h-2"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/><path d="M5 12h14"/></svg>`,
   bike:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6h-4l-2 8h7L14 8l-3 2"/></svg>`,
@@ -1034,10 +1038,30 @@ const SVG = {
 };
 
 function bkOpen(id, name, rate, type) {
+  if (bookingSubmission === 'sending' || bookingSubmission === 'saved') return;
+  if (bookingSubmission === 'check') {
+    document.getElementById('bkOverlay').classList.add('show');
+    document.getElementById('bkSheet').classList.add('show');
+    document.body.style.overflow = 'hidden';
+    bkShowStep('booking');
+    document.getElementById('bkCheckBookings').focus();
+    return;
+  }
+  if (selId !== String(id)) {
+    [pickupMarker, dropoffMarker, routeLine].filter(Boolean).forEach(layer => map.removeLayer(layer));
+    pickupPoint = dropoffPoint = pickupMarker = dropoffMarker = routeLine = null;
+    currentDistanceKm = currentDurationMinutes = null;
+    routeSelectTarget = null;
+    for (const key of ['pickup','dropoff']) {
+      for (const suffix of ['Location','ManualName','ManualLat','ManualLng']) document.getElementById(key + suffix).value = '';
+    }
+    document.getElementById('roadEstimate').hidden = true;
+    document.getElementById('routeSummary').classList.remove('show');
+  }
   selId = String(id); selRate = Number(rate);
   selectedVehicle = VEHICLES.find(v => String(v.id) === selId) || selectedVehicle;
 
-  const ts = TS[type] || TS.car;
+  const ts = {bg:'var(--bg-input)',color:'var(--text-main)'};
   const thumb = document.getElementById('bkThumb');
   thumb.style.background = ts.bg; thumb.style.color = ts.color;
   thumb.innerHTML = SVG[type] || SVG.car;
@@ -1046,7 +1070,7 @@ function bkOpen(id, name, rate, type) {
   document.getElementById('bkName').textContent = name;
   document.getElementById('bkRate').textContent = '₹' + Number(rate).toLocaleString('en-IN') + ' per day';
   const details = selectedVehicle || {};
-  document.getElementById('bkFacts').textContent = [details.brand, details.year, details.fuel, details.status === 'available' ? 'Available now' : 'Currently unavailable'].filter(Boolean).join(' · ');
+  document.getElementById('bkFacts').textContent = [details.shop_name, details.brand, details.year, details.fuel, details.status === 'available' ? 'Available now' : 'Currently unavailable'].filter(Boolean).join(' · ');
   document.getElementById('bkDetailPrice').textContent = '₹' + Number(rate).toLocaleString('en-IN') + ' / day';
   document.getElementById('bkDetailType').textContent = [details.tier, details.body_style, type].filter(Boolean).join(' · ') || 'Vehicle';
   document.getElementById('bkDetailAvailability').textContent = details.status === 'available' ? 'Available now' : 'Currently unavailable';
@@ -1081,8 +1105,9 @@ function bkShowStep(step) {
   document.getElementById('bkBack').hidden = details;
   const button = document.getElementById('bkConfirm');
   const unavailable = selectedVehicle?.status && selectedVehicle.status !== 'available';
-  button.disabled = Boolean(unavailable);
-  button.textContent = unavailable ? 'Currently unavailable' : details ? 'Proceed to booking' : 'Confirm rental';
+  button.disabled = Boolean(unavailable) || bookingSubmission !== 'ready';
+  button.textContent = unavailable ? 'Currently unavailable' : details ? (RIDER_VERIFIED ? 'Proceed to booking' : 'Continue with email') : 'Request booking';
+  if (!details && bookingSubmission === 'check') button.textContent = 'Check My Bookings first';
   document.getElementById('bkBody').scrollTop = 0;
 }
 
@@ -1091,44 +1116,18 @@ function bkPrimaryAction() {
   else {
     const details = selectedVehicle || {};
     if (details.status && details.status !== 'available') return;
+    if (!RIDER_VERIFIED) {
+      location.href = '/customer/verify?vehicle_id=' + encodeURIComponent(selId);
+      return;
+    }
+    if (!pickupPoint && details.latitude != null && details.longitude != null) {
+      const point = { lat:Number(details.latitude), lng:Number(details.longitude),
+                      label:details.pickup_label || details.shop_name };
+      setRoutePoint('pickup', point, false);
+      map.setView([point.lat, point.lng], 15);
+    }
     bkShowStep('booking');
   }
-}
-
-let shopLookupTimer = null;
-async function loadNearbyShops(point) {
-  const box = document.getElementById('shopResults');
-  if (!box) return;
-  box.className = 'shop-message';
-  box.textContent = 'Searching OpenStreetMap for nearby rental shops…';
-  clearTimeout(shopLookupTimer);
-  const controller = new AbortController();
-  shopLookupTimer = setTimeout(() => controller.abort(), 10000);
-  const query = `[out:json][timeout:8];(node(around:15000,${point.lat},${point.lng})[amenity=car_rental];way(around:15000,${point.lat},${point.lng})[amenity=car_rental];node(around:15000,${point.lat},${point.lng})[shop~"car|motorcycle|scooter"];way(around:15000,${point.lat},${point.lng})[shop~"car|motorcycle|scooter"];);out center tags;`;
-  try {
-    const response = await fetch('https://overpass-api.de/api/interpreter', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'}, body:'data='+encodeURIComponent(query), signal:controller.signal });
-    if (!response.ok) throw new Error('Search unavailable');
-    const data = await response.json();
-    const shops = (data.elements || []).map(item => {
-      const lat = item.lat ?? item.center?.lat, lng = item.lon ?? item.center?.lon;
-      return { name:item.tags?.name, type:item.tags?.amenity === 'car_rental' ? 'Vehicle rental' : 'Rental shop', lat, lng, distance:greatCircleKm(point,{lat,lng}) };
-    }).filter(item => item.name && Number.isFinite(item.lat) && Number.isFinite(item.lng)).sort((a,b)=>a.distance-b.distance).slice(0,8);
-    if (!shops.length) { box.textContent = 'No mapped rental shops found within 15 km. You can still choose any pickup point on the map.'; return; }
-    box.className = 'shop-list';
-    box.innerHTML = shops.map((shop,i) => `<article class="shop-card"><div><strong>${escapeHTML(shop.name)}</strong><small>${shop.type} · ${shop.distance.toFixed(1)} km away</small></div><button class="shop-select" type="button" onclick="selectNearbyShop(${i})">Use pickup</button></article>`).join('');
-    window.nearbyShopChoices = shops;
-  } catch {
-    box.textContent = 'Nearby shop search is unavailable right now. Choose a pickup point on the map to continue.';
-  } finally { clearTimeout(shopLookupTimer); }
-}
-
-function escapeHTML(value) { const el=document.createElement('span'); el.textContent=value; return el.innerHTML; }
-function selectNearbyShop(index) {
-  const shop = window.nearbyShopChoices?.[index];
-  if (!shop) return;
-  setRoutePoint('pickup', {lat:shop.lat,lng:shop.lng,label:shop.name}, false);
-  map.setView([shop.lat,shop.lng],15);
-  bkShowStep('booking');
 }
 
 function bkClose() {
@@ -1154,6 +1153,7 @@ function calcFare() {
 }
 
 async function bkSubmit() {
+  if (bookingSubmission !== 'ready') return;
   const start = document.getElementById('bkStart').value;
   const end   = document.getElementById('bkEnd').value;
   const errEl = document.getElementById('bkErr');
@@ -1162,19 +1162,19 @@ async function bkSubmit() {
   if (!start || !end) { errEl.textContent = 'Select pick-up and return dates.'; errEl.style.display = 'block'; return; }
   const days = Math.ceil((new Date(end) - new Date(start)) / 86400000);
   if (days <= 0) { errEl.textContent = 'Return must be after pick-up date.'; errEl.style.display = 'block'; return; }
-  if (!pickupPoint || !dropoffPoint) { errEl.textContent = 'Choose both pickup and drop-off points on the map.'; errEl.style.display = 'block'; return; }
-  if (currentDistanceKm === null) await calculateRouteDistance();
-
+  if (!pickupPoint || !dropoffPoint) { errEl.textContent = 'Choose both pickup and drop-off points, on the map or with coordinates.'; errEl.style.display = 'block'; return; }
   const btn = document.getElementById('bkConfirm');
-  btn.disabled = true; btn.textContent = 'Booking…';
+  const checkBookings = document.getElementById('bkCheckBookings');
+  bookingSubmission = 'sending';
+  btn.disabled = true; btn.textContent = 'Sending request…';
 
   try {
+    if (currentDistanceKm === null) await calculateRouteDistance();
     const res  = await fetch('/api/customer/bookings/create', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         vehicle_id: selId, start_date: start, end_date: end,
-        total_amount: days * selRate,
         pickup_location: pickupPoint.label || pointLabel(pickupPoint),
         pickup_latitude: pickupPoint.lat, pickup_longitude: pickupPoint.lng,
         dropoff_location: dropoffPoint.label || pointLabel(dropoffPoint),
@@ -1182,20 +1182,36 @@ async function bkSubmit() {
         distance_km: currentDistanceKm, estimated_duration_minutes: currentDurationMinutes
       })
     });
+    if (res.status >= 500) throw new Error('Booking response uncertain');
     const data = await res.json();
-    if (data.success) {
+    if (res.ok && data.success === true) {
+      bookingSubmission = 'saved';
       bkClose();
-      toast('Booking confirmed · ' + data.booking_ref, 'success');
-      setTimeout(() => location.href = '/customer/bookings', 2000);
-    } else {
-      errEl.textContent = data.error || 'Booking failed. Please try again.';
+      toast('Booking requested · ' + data.booking_ref, 'success');
+      setTimeout(() => location.assign(checkBookings.href), 1000);
+    } else if (res.status === 401) {
+      bookingSubmission = 'check';
+      errEl.textContent = 'Your session ended. Sign in from My Bookings before trying again.';
       errEl.style.display = 'block';
-      btn.disabled = false; btn.textContent = 'Confirm Rental';
+      bkShowStep('booking');
+      checkBookings.hidden = false;
+      btn.textContent = 'Sign-in needed';
+    } else if (data.success === false) {
+      bookingSubmission = 'ready';
+      errEl.textContent = data.error || 'The request was not accepted. Check the details and try again.';
+      errEl.style.display = 'block';
+      btn.disabled = false; btn.textContent = 'Request booking';
+    } else {
+      throw new Error('Booking response uncertain');
     }
   } catch {
-    errEl.textContent = 'Network error. Please try again.';
+    bookingSubmission = 'check';
+    errEl.textContent = 'We couldn’t confirm whether your request was saved. Check My Bookings before trying again.';
     errEl.style.display = 'block';
-    btn.disabled = false; btn.textContent = 'Confirm Rental';
+    bkShowStep('booking');
+    checkBookings.hidden = false;
+    btn.disabled = true;
+    btn.textContent = 'Check My Bookings first';
   }
 }
 
@@ -1224,13 +1240,40 @@ window.useCurrentPickup = useCurrentPickup;
 window.onRow = onRow;
 window.bkPrimaryAction = bkPrimaryAction;
 window.bkShowStep = bkShowStep;
-window.selectNearbyShop = selectNearbyShop;
+document.getElementById('samePoint').onclick = () => {
+  if (pickupPoint) setRoutePoint('dropoff', {...pickupPoint}, false);
+  else toast('Choose a pickup point first.', 'warn');
+};
 window.bkClose = bkClose;
 window.bkSubmit = bkSubmit;
 window.calcFare = calcFare;
+document.getElementById('roadEstimate').addEventListener('click', () => calculateRouteDistance(true));
+document.querySelectorAll('[data-coordinate-kind]').forEach(button => {
+  button.addEventListener('click', () => {
+    const kind = button.dataset.coordinateKind;
+    const latText = document.getElementById(kind + 'ManualLat').value.trim();
+    const lngText = document.getElementById(kind + 'ManualLng').value.trim();
+    const lat = Number(latText), lng = Number(lngText);
+    if (!latText || !lngText || !Number.isFinite(lat) || !Number.isFinite(lng) ||
+        lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      const error = document.getElementById('bkErr');
+      error.textContent = 'Enter valid latitude and longitude.';
+      error.style.display = 'block';
+      return;
+    }
+    document.getElementById('bkErr').style.display = 'none';
+    const label = document.getElementById(kind + 'ManualName').value.trim();
+    setRoutePoint(kind, {lat, lng, label}, false);
+  });
+});
+if (FOCUS_VEHICLE) {
+  const vehicle = VEHICLES.find(row => String(row.id) === FOCUS_VEHICLE && row.status === 'available');
+  if (vehicle) bkOpen(vehicle.id, vehicle.name, vehicle.daily_rate, vehicle.type);
+}
 });
 </script>
   <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/navigation.js') }}" defer>
+</script>
 </body>
 </html>

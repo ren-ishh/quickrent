@@ -1,0 +1,25 @@
+{% macro rating(avg, count) -%}
+{% if count and avg is not none %}<span class="market-rating"><span aria-hidden="true">★</span> {{ '%.1f'|format(avg|float) }} <span class="market-muted">({{ count }} verified review{{ "" if count == 1 else "s" }})</span></span>{% else %}<span class="market-muted">No verified reviews yet</span>{% endif %}
+{%- endmacro %}
+{% macro vehicle_card(v) -%}
+<article class="market-card market-vehicle-card">
+  <div class="market-card-meta"><span class="market-badge">{{ {'car':'Car','bike':'Bike','scooter':'Scooter'}.get(v.type, 'Vehicle') }}</span>{% if v.distance_km is defined and v.distance_km is not none %}<span>{{ '%.1f'|format(v.distance_km|float) }} km away · approx.</span>{% endif %}</div>
+  <h3><a href="{{ url_for('public_vehicle', vehicle_id=v.id) }}">{{ v.name }}</a></h3>
+  {% if v.brand or v.year %}<p class="market-muted">{{ v.brand or '' }}{% if v.brand and v.year %} · {% endif %}{{ v.year or '' }}</p>{% endif %}
+  {% if v.shop and v.shop.slug %}<a class="market-owner-link" href="{{ url_for('public_shop', slug=v.shop.slug) }}">{{ v.shop.name }}{% if v.shop.city %} · {{ v.shop.city }}{% endif %}</a>{% endif %}
+  {{ rating(v.rating_avg|default(none), v.rating_count|default(0)) }}
+  <div class="market-card-foot"><div><strong class="market-price">₹{{ '{:,.2f}'.format(v.daily_rate|float) }}</strong> <span class="market-muted">/ day</span></div>{% if v.status == 'available' and v.id %}<a class="market-button market-button-small" href="{{ url_for('customer_vehicles', vehicle_id=v.id) }}" aria-label="View rental options for {{ v.name }}">View rental</a>{% else %}<span class="market-muted">Unavailable</span>{% endif %}</div>
+
+</article>
+{%- endmacro %}
+{% macro feedback(error, errors) -%}
+{% if error or errors %}<div class="market-error" role="alert"><strong>Check the information below.</strong>{% if error %}<p>{{ error }}</p>{% endif %}{% if errors is mapping %}<ul>{% for message in errors.values() %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+{%- endmacro %}
+{% macro coordinates(value, required=false) -%}
+<div class="market-fields" data-location-fields>
+  <label>Latitude <input name="latitude" inputmode="decimal" type="number" min="-90" max="90" step="any" value="{{ value.latitude if value.latitude is defined and value.latitude is not none else '' }}" {% if required %}required{% endif %}></label>
+  <label>Longitude <input name="longitude" inputmode="decimal" type="number" min="-180" max="180" step="any" value="{{ value.longitude if value.longitude is defined and value.longitude is not none else '' }}" {% if required %}required{% endif %}></label>
+  <button type="button" class="market-button market-secondary" data-use-location hidden>Use my location</button>
+  <p class="market-muted" data-location-status role="status"></p>
+</div>
+{%- endmacro %}

@@ -1,0 +1,33 @@
+<section class="discovery" aria-label="Find rental shops">
+  <div class="discover-heading">
+    <h2>Rental shops</h2>
+    <button type="button" id="findNearbyShops">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/>
+      </svg>Use my location
+    </button>
+  </div>
+  <form id="shopSearch" role="search">
+    <input id="shopAreaQuery" type="search" minlength="2" maxlength="140" required
+           placeholder="City, area or landmark" aria-label="City, area or landmark">
+    <button id="searchShopArea">Search</button>
+  </form>
+  <div class="shop-suggestions" aria-label="Popular searches">
+  </div>
+  <div class="discover-grid">
+    <div class="map-wrap">
+      <div id="minimap" aria-label="Rental locations"></div>
+      <button id="searchMap" type="button" hidden>Search this area</button>
+      <p id="mapError" hidden>Map unavailable. You can still search the list.</p>
+    </div>
+    <div class="discovery-results">
+      <p role="status" id="shopStatus">Loading registered shops…</p>
+      <div class="discover-actions">
+        <button type="button" id="shopRetry" hidden>Try again</button>
+        <button type="button" id="allShops" hidden>All locations</button>
+      </div>
+      <div id="nearbyShopsResults"></div>
+      <p class="shop-credit">Only shops registered with QuickRent appear here. <a href="/shop/register">List your shop</a></p>
+    </div>
+  </div>
+</section>

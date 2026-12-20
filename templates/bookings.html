@@ -260,7 +260,7 @@
       </div>
       <div class="booking-field booking-field--full">
         <label class="modal-label">Total Amount (₹)</label>
-        <input id="b_amount" class="modal-input" type="number" placeholder="e.g. 2100"/>
+        <input id="b_amount" class="modal-input" type="text" readonly placeholder="Select vehicle and dates"/>
       </div>
     </div>
     <p id="b_error" class="text-xs text-red-500 mb-3 hidden"></p>
@@ -387,8 +387,22 @@ async function openBookingModal() {
       fetch('/api/customers/list').then(r => r.json()),
       fetch('/api/vehicles/list').then(r => r.json())
     ]);
-    customerSelect.innerHTML = custRes.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
-    vehicleSelect.innerHTML = vehRes.vehicles.map(v => `<option value="${v.id}">${v.name} (${v.type}) — ₹${v.daily_rate}/day</option>`).join('');
+    customerSelect.replaceChildren(...custRes.customers.map(c => new Option(c.name, c.id)));
+    vehicleSelect.replaceChildren(...vehRes.vehicles.map(v => new Option(
+      `${v.name} (${v.type}) — ₹${v.daily_rate}/day`, v.id)));
+    if (!vehRes.vehicles.length || !custRes.customers.length) {
+      error.textContent = !vehRes.vehicles.length ? 'No published shop has an available vehicle.' : 'Add a customer first.';
+      error.classList.remove('hidden');
+    }
+    const start = document.getElementById('b_start');
+    const end = document.getElementById('b_end');
+    function showAmount() {
+      const vehicle = vehRes.vehicles[vehicleSelect.selectedIndex];
+      const days = (end.valueAsNumber - start.valueAsNumber) / 86400000;
+      document.getElementById('b_amount').value = vehicle && days > 0 ? (days * vehicle.daily_rate).toFixed(2) : '';
+    }
+    start.onchange = end.onchange = vehicleSelect.onchange = showAmount;
+    showAmount();
     customerSelect.focus();
   } catch (errorValue) {
     error.textContent = 'Could not load customers and vehicles. Please close and try again.';
@@ -404,10 +418,9 @@ async function submitBooking() {
   const vehicle_id   = document.getElementById('b_vehicle').value;
   const start_date   = document.getElementById('b_start').value;
   const end_date     = document.getElementById('b_end').value;
-  const total_amount = parseInt(document.getElementById('b_amount').value);
   const err          = document.getElementById('b_error');
  
-  if (!customer_id || !vehicle_id || !start_date || !end_date || !total_amount) {
+  if (!customer_id || !vehicle_id || !start_date || !end_date) {
     err.textContent = 'All fields are required.'; err.classList.remove('hidden'); return;
   }
   if (end_date <= start_date) {
@@ -418,11 +431,11 @@ async function submitBooking() {
   try {
     const res = await fetch('/api/bookings/add', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ customer_id, vehicle_id, start_date, end_date, total_amount })
+      body: JSON.stringify({ customer_id, vehicle_id, start_date, end_date })
     });
     const data = await res.json();
     if (data.success) window.location.reload();
-    else { err.textContent = 'Something went wrong.'; err.classList.remove('hidden'); }
+    else { err.textContent = data.error || 'Could not save the booking.'; err.classList.remove('hidden'); }
   } catch(e) { err.textContent = 'Network error.'; err.classList.remove('hidden'); }
 }
 </script>

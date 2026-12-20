@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+
+<title>{% block title %}QuickRent{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/marketplace.css') }}">
+<script src="{{ url_for('static', filename='js/marketplace.js') }}" defer></script>
+
+</head>
+<body class="market">
+<a class="market-skip" href="#content">Skip to content</a>
+<header class="market-header"><div class="market-wrap market-header-inner">
+  <a class="market-brand" href="/"><span class="logo-mark logo-mark--admin">{% include 'components/brand_icon.html' %}</span><span class="qr-wordmark">QuickRent</span></a>
+  <nav aria-label="Primary">
+    <a href="{{ url_for('explore') }}">Explore</a>
+    {% if customer %}<a href="{{ url_for('customer_bookings') }}">My bookings</a>{% elif shop_owner %}<a href="{{ url_for('shop_dashboard') }}">Shop workspace</a>{% elif user %}<a href="{{ url_for('dashboard') }}">Staff dashboard</a>{% else %}<a href="{{ url_for('customer_login') }}">Sign in</a>{% endif %}
+  </nav>
+</div></header>
+<main class="market-wrap" id="content" tabindex="-1">
+{% for category, message in get_flashed_messages(with_categories=true) %}
+<div class="{{ 'market-error' if category == 'error' else 'market-card' }}" role="status">{{ message }}</div>
+{% endfor %}
+{% block content %}{% endblock %}</main>
+</body>
+</html>

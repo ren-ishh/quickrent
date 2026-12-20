@@ -1,0 +1,24 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}Verify your email · QuickRent{% endblock %}
+{% block content %}
+<section class="market-card rider-verification">
+  <h1>{{ 'Check your email' if pending else 'Continue with email' }}</h1>
+  {% if error %}<p class="market-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    {% if pending %}
+      <p>Enter the code sent to {{ pending.email }}.</p>
+      <label>Email code<input name="code" inputmode="numeric" pattern="[0-9]{6,10}" autocomplete="one-time-code" required></label>
+      <button class="market-button">Verify and continue</button>
+      <button class="market-button market-secondary" name="action" value="change" formnovalidate>Change email or get another code</button>
+    {% else %}
+      <p>We’ll send a one-time code. If you’re new to QuickRent, we’ll create your customer account when you verify.</p>
+      <label>Full name<input type="text" name="name" required maxlength="100" autocomplete="name"></label>
+      <label>Email address<input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+      <button class="market-button">Send email code</button>
+    {% endif %}
+  </form>
+  <a href="{{ url_for('customer_login') }}">Use an existing password</a>
+  {% if vehicle %}<a href="{{ url_for('customer_vehicles', vehicle_id=vehicle) }}">Back to rental</a>{% endif %}
+</section>
+{% endblock %}

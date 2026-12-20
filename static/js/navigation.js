@@ -11,6 +11,9 @@
     if (url.origin !== location.origin || url.pathname === location.pathname ||
         url.pathname === '/logout' || url.pathname === '/customer/logout' ||
         url.pathname.startsWith('/api/')) return;
+    // Private routes can set the return destination during authentication.
+    if (url.pathname.startsWith('/customer/') &&
+        !['/customer/dashboard', '/customer/explore'].includes(url.pathname)) return;
     const key = url.href;
     if (warmed.has(key) || warmed.size >= 6) return;
     warmed.add(key);

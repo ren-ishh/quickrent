@@ -18,6 +18,14 @@
  
   <main class="flex-1 overflow-y-auto p-4 md:p-6" style="background:var(--bg-page);min-height:0;">
  
+    {% if not user %}
+    <section style="max-width:480px;margin:10vh auto;text-align:center">
+      <h2 style="font-size:28px;font-weight:800;letter-spacing:-.04em">Your rental shop</h2>
+      <p style="margin:12px 0 24px">Publish your location, list vehicles and manage booking requests.</p>
+      <a href="/shop/register" style="display:inline-block;padding:13px 22px;background:#222;color:white;border-radius:12px">Register a shop</a>
+      <a href="/login" style="display:block;margin-top:20px;text-decoration:underline">Sign in to your shop</a>
+    </section>
+    {% else %}
     <div class="flex items-center justify-between mb-5">
       <div>
         <h2 class="text-xl font-semibold" style="color:var(--text-primary);">Fleet Inventory</h2>
@@ -85,6 +93,7 @@
       <p class="col-span-3 text-sm text-center py-12" style="color:var(--text-secondary);">No vehicles found.</p>
     {% endfor %}
     </div>
+    {% endif %}
   </main>
 </div>
  

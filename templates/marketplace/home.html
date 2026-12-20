@@ -1,0 +1,38 @@
+{% extends 'marketplace/base.html' %}
+{% from 'marketplace/_cards.html' import vehicle_card, rating %}
+
+{% block title %}QuickRent · Nearby vehicle rentals{% endblock %}
+{% block content %}
+{% if notice %}<p class="market-card" role="status">{{ notice }}</p>{% endif %}
+<section class="market-hero"><div><p class="market-kicker">The local rental marketplace</p><h1>Find a rental vehicle</h1><p>Compare nearby cars, bikes and scooters from local rental shops. See the price and read verified feedback before you book.</p>{% if not marketplace_disabled %}<a href="{{ url_for('shop_register') }}" class="market-hero-link">List your rental shop <span aria-hidden="true">→</span></a>{% endif %}</div></section>
+{% if not marketplace_disabled %}
+<form class="market-filters" method="get" action="{{ url_for('marketplace') }}" data-location-fields aria-label="Vehicle filters">
+  <label class="market-filter-keyword">Search vehicles or shops
+    <input name="q" type="search" value="{{ keyword }}" placeholder="e.g. scooter or Local Garage" maxlength="80">
+  </label>
+  <label>City <input name="city" type="search" value="{{ city }}" placeholder="e.g. Jaipur" maxlength="80"></label>
+  <label>Vehicle <select name="type"><option value="all">All vehicles</option>{% for key, name in [('car','Cars'),('bike','Bikes'),('scooter','Scooters')] %}<option value="{{ key }}" {% if kind == key %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+  <input name="lat" type="hidden" value="{{ lat if lat is not none else '' }}"><input name="lng" type="hidden" value="{{ lng if lng is not none else '' }}">
+  <button type="button" class="market-button market-secondary" data-use-location hidden>Use my location</button>
+  <button type="submit" class="market-button">Find vehicles</button>
+  <details class="market-filter-extra" {% if budget or sort != 'nearby' %}open{% endif %}>
+    <summary>Budget and sorting</summary>
+    <div class="market-fields">
+      <label>Maximum daily price (₹)<input name="max_rate" type="number" inputmode="decimal" min="1" max="1000000" step="0.01" value="{{ budget }}" placeholder="No limit"></label>
+      <label>Sort by<select name="sort">{% for key, label in sorts.items() %}<option value="{{ key }}" {% if sort == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    </div>
+  </details>
+  <div class="market-filter-note">
+    <p class="market-muted" data-location-status role="status">{% if lat is not none and lng is not none %}Showing approximate straight-line distance from your selected location.{% endif %}</p>
+    {% if lat is not none and lng is not none %}<a href="{{ url_for('marketplace', city=city, type=kind, q=keyword, max_rate=budget, sort=sort) }}">Clear location</a>{% endif %}
+  </div>
+</form>
+
+<section aria-labelledby="vehicles-title" class="market-section">
+  <div class="market-section-head"><div><p class="market-kicker">Available rides</p><h2 id="vehicles-title">Find a vehicle</h2></div>{% if vehicles %}<span class="market-muted">{{ vehicles|length }} result{{ "" if vehicles|length == 1 else "s" }}</span>{% endif %}</div>
+  {% if error %}<p class="market-error" role="alert">{{ error }}</p>{% endif %}
+  {% if vehicles %}<div class="market-grid">{% for v in vehicles %}{{ vehicle_card(v) }}{% endfor %}</div>{% elif not error %}<div class="market-empty"><strong>No available vehicles match this search.</strong><p>Try a different name, city, or daily budget.</p><a href="{{ url_for('marketplace') }}">Show all vehicles</a></div>{% endif %}
+</section>
+{% if shops %}<section aria-labelledby="shops-title" class="market-section"><p class="market-kicker">Meet the owners</p><h2 id="shops-title">Local shops</h2><div class="market-grid">{% for shop in shops if shop.slug %}<article class="market-card"><h3><a href="{{ url_for('public_shop', slug=shop.slug) }}">{{ shop.name }}</a></h3><p>{{ shop.city or '' }}</p>{{ rating(shop.rating_avg|default(none), shop.rating_count|default(0)) }}</article>{% endfor %}</div></section>{% endif %}
+{% endif %}
+{% endblock %}

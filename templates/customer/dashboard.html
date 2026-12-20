@@ -142,47 +142,6 @@
   .cat-card .cc-name  { font-size: 13px; font-weight: 750; color: #111; letter-spacing: -0.02em; display: block; }
   .cat-card .cc-sub   { font-size: 10px; font-weight: 550; color: #999; margin-top: 3px; display: block; }
 
-  /* ── MAP PREVIEW ── */
-  .map-section { padding: 0 16px; }
-  /* Keep Leaflet panes below page navigation and map actions. */
-  .map-wrap, #minimap { isolation: isolate; }
-  .map-wrap {
-    border-radius: 20px; overflow: hidden; height: 180px;
-    position: relative; border: 1.5px solid #ebebeb;
-    box-shadow: 0 4px 18px rgba(0,0,0,0.08);
-  }
-  #minimap { height: 100%; width: 100%; }
-  .map-cta {
-    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
-    background: #111; color: #fff; border-radius: 999px;
-    padding: 10px 20px; font-size: 13px; font-weight: 700;
-    text-decoration: none; white-space: nowrap;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.3); z-index: 10;
-    letter-spacing: -0.01em;
-    transition: background 0.15s;
-  }
-  .map-cta:active { background: #222; }
-  .leaflet-control-attribution { font-size: 8px !important; opacity: 0.4 !important; background: rgba(255,255,255,0.7) !important; }
-  .map-error { position:absolute; inset:0; z-index:8; display:grid; place-items:center; padding:20px; background:#f5f5f5; color:#555; text-align:center; font-size:13px; }
-  .map-error[hidden] { display:none; }
-  .map-hint { position:absolute; top:10px; left:10px; z-index:8; max-width:calc(100% - 20px); padding:6px 9px; border-radius:8px; background:#ffffffdd; color:#555; font-size:10px; }
-
-  /* ── NEARBY RENTAL SHOPS ── */
-  .nearby-shops { padding:0 16px; }
-  .shops-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; margin:0 0 8px; }
-  .shop-area-input { min-width:0; min-height:40px; padding:0 12px; border:1px solid #e5e5e5; border-radius:12px; background:#fff; color:#171717; font:inherit; font-size:13px; }
-  .shops-location-btn { min-height:38px; padding:0 13px; border:0; border-radius:999px; background:#111; color:#fff; font:inherit; font-size:12px; font-weight:750; cursor:pointer; }
-  .shops-area-btn { min-height:38px; padding:0 13px; border:1px solid #e5e5e5; border-radius:999px; background:#f5f5f5; color:#171717; font:inherit; font-size:12px; font-weight:750; cursor:pointer; }
-  .shops-location-note { color:#888; font-size:11px; line-height:1.35; }
-  .shops-list { display:grid; gap:9px; }
-  .shop-result { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px; background:#fff; border:1px solid #ececec; border-radius:15px; }
-  .shop-result-name { font-size:14px; font-weight:750; color:#161616; }
-  .shop-result-meta { margin-top:3px; color:#777; font-size:11px; }
-  .shop-result-address { margin-top:4px; color:#929292; font-size:11px; line-height:1.35; }
-  .shop-directions { flex:0 0 auto; padding:9px 12px; border-radius:999px; background:#f2f2f2; color:#111; text-decoration:none; font-size:11px; font-weight:750; }
-  .shops-state { padding:14px; background:#fff; border:1px solid #ececec; border-radius:15px; color:#777; font-size:12px; line-height:1.5; }
-  @media(max-width:620px){.shops-toolbar{grid-template-columns:1fr 1fr}.shop-area-input{grid-column:1/-1}.shops-location-note{grid-column:1/-1}}
-
   /* ── RENTAL CARDS ── */
   .rentals { padding: 0 16px; display: flex; flex-direction: column; gap: 12px; }
   .rcard {
@@ -317,14 +276,8 @@
   html.dark .map-hint { background:#191919dd; color:#ddd; }
   html.dark .map-error { background:#161616; color:#bbb; }
   html.dark .empty-cta { color:#f4f4f4; }
-  html.dark .shops-location-btn { background:#eee; color:#111; }
-  html.dark .shop-area-input { background:#161816; border-color:#343934; color:#f4f4f4; }
-  html.dark .shops-area-btn { background:#2a2d2a; border-color:#3b3f3b; color:#f4f4f4; }
-  html.dark .shops-location-note, html.dark .shop-result-meta, html.dark .shop-result-address { color:#aaa; }
-  html.dark .shop-result, html.dark .shops-state { background:#1b1e1b; border-color:#343934; color:#ddd; }
-  html.dark .shop-result-name { color:#f4f4f4; }
-  html.dark .shop-directions { background:#303330; color:#f4f4f4; }
-  </style>
+</style>
+  <link rel="stylesheet" href="/static/css/discovery.css">
 </head>
 <body>
 
@@ -378,7 +331,7 @@
     <div class="hero-eyebrow">QuickRent · your ride, your way</div>
     <div class="hero-name">Ready for your next journey?</div>
     <div class="hero-sub">Explore your city with a ride that fits the way you travel.</div>
-    <a href="/customer/vehicles" class="hero-action">Explore vehicles <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a href="/customer/explore" class="hero-action">Explore rentals <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     <svg class="hero-illustration" viewBox="0 0 250 125" aria-hidden="true"><path d="M28 80h14l12-31c3-8 9-13 19-13h76c10 0 17 5 23 14l18 30h18c7 0 12 5 12 12v12h-20a18 18 0 0 0-36 0H91a18 18 0 0 0-36 0H33V91c0-7 2-11 8-11Z" fill="rgba(255,255,255,.12)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="m67 49-10 27h53V42H75c-4 0-6 2-8 7Zm53-7v34h66l-15-25c-4-6-8-9-16-9h-35Z" fill="rgba(255,255,255,.13)" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="73" cy="103" r="13" fill="#171717" stroke="currentColor" stroke-width="4"/><circle cx="183" cy="103" r="13" fill="#171717" stroke="currentColor" stroke-width="4"/></svg>
     <div class="hero-stats">
       <div class="hstat">
@@ -398,13 +351,13 @@
 
   <!-- ── SEARCH CTA ── -->
   <div class="search-wrap">
-    <a href="/customer/vehicles" class="search-cta">
+    <a href="/customer/explore" class="search-cta">
       <div class="search-icon">
         <svg viewBox="0 0 24 24"><path d="M17.657 16.657 13.414 20.9a2 2 0 0 1-2.827 0l-4.244-4.243a8 8 0 1 1 11.314 0z"/><path d="M15 11a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>
       </div>
       <div>
         <span class="search-label">Where to?</span>
-        <span class="search-value">Find your next ride</span>
+        <span class="search-value">Find shops by location</span>
       </div>
       <div class="search-arr"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></div>
     </a>
@@ -413,7 +366,7 @@
   <!-- ── CATEGORIES ── -->
   <div class="sec-head">
     <span class="sec-title">Find your kind of ride</span>
-    <a href="/customer/vehicles" class="sec-link">View all</a>
+    <a href="/customer/vehicles?status=available" class="sec-link">View all</a>
   </div>
   <div class="cat-scroll">
     <a href="/customer/vehicles?tier=premium" class="cat-card">
@@ -448,32 +401,7 @@
     </a>
   </div>
 
-  <!-- ── MAP ── -->
-  <div class="sec-head">
-    <span class="sec-title">Nearby Vehicles</span>
-  </div>
-  <div class="map-section">
-    <div class="map-wrap">
-      <div id="minimap"></div>
-      <div class="map-hint">Vehicle pins appear when pickup coordinates are saved.</div>
-      <div id="mapError" class="map-error" hidden>Map tiles are temporarily unavailable. You can still browse vehicles from the button below.</div>
-      <a href="/customer/vehicles" class="map-cta">Open full map</a>
-    </div>
-  </div>
-
-  <!-- ── NEARBY RENTAL SHOPS ── -->
-  <div class="sec-head" style="margin-top:8px;">
-    <span class="sec-title">Nearby rental shops</span>
-  </div>
-  <section class="nearby-shops" aria-label="Nearby vehicle rental shops">
-    <div class="shops-toolbar">
-      <input class="shop-area-input" id="shopAreaQuery" type="search" maxlength="140" placeholder="Enter a city, area, or landmark" aria-label="Search rental shops by area"/>
-      <button type="button" class="shops-area-btn" id="searchShopArea">Search area</button>
-      <button type="button" class="shops-location-btn" id="findNearbyShops">Use my location</button>
-    </div>
-    <div class="shops-location-note" style="margin:0 0 10px 2px;">Search by a popular area or use your current location.</div>
-    <div class="shops-state" id="nearbyShopsResults" aria-live="polite">Finding rental shops near your current location…</div>
-  </section>
+  {% include 'customer/shop_search.html' %}
 
   <!-- ── ACTIVE RENTALS ── -->
   {% if active_bookings %}
@@ -518,7 +446,7 @@
         </div>
         <div class="rcard-actions">
           {% if b.payment_status != 'paid' %}
-          <a href="/customer/booking/{{ b.id }}" class="rcard-btn rcard-btn--primary">Pay Now</a>
+          <a href="/customer/booking/{{ b.id }}" class="rcard-btn rcard-btn--primary">Review booking</a>
           {% endif %}
           <a href="/customer/booking/{{ b.id }}" class="rcard-btn rcard-btn--outline">Details</a>
         </div>
@@ -532,7 +460,7 @@
     <span class="empty-icon"><svg viewBox="0 0 24 24"><path d="M3 15h2l2-5h10l4 5h1v4h-3a2 2 0 0 0-4 0h-4a2 2 0 0 0-4 0H3zM7 10l2-3h6l2 3"/><circle cx="7" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg></span>
     <div class="empty-title">No active rentals</div>
     <div class="empty-sub">Find and book a vehicle in seconds</div>
-    <a href="/customer/vehicles" class="empty-btn">Browse Vehicles</a>
+    <a href="/customer/vehicles?status=available" class="empty-btn">Browse Vehicles</a>
   </div>
   {% endif %}
 
@@ -581,116 +509,8 @@
   });
 })();
 </script>
-<script>
-/* Wait for deferred Leaflet, then show the user's approximate position and
-   vehicles that have real pickup coordinates saved in the fleet. */
-window.addEventListener('DOMContentLoaded', function () {
-  const mapError = document.getElementById('mapError');
-  if (!window.L) { mapError.hidden = false; return; }
-  const mm = L.map('minimap', {
-    center: [20.5937, 78.9629], zoom: 5, zoomControl: false,
-    dragging: false, touchZoom: false, scrollWheelZoom: false,
-    doubleClickZoom: false, keyboard: false, attributionControl: true
-  });
-  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
-  }).addTo(mm);
-  tiles.once('load', () => { mapError.hidden = true; });
-  tiles.once('tileerror', () => { mapError.hidden = false; });
 
-  const nearbyVehicles = {{ nearby_vehicles|default([], true)|tojson }};
-  nearbyVehicles.forEach(vehicle => {
-    if (vehicle.latitude == null || vehicle.longitude == null || vehicle.latitude === '' || vehicle.longitude === '') return;
-    const lat = Number(vehicle.latitude), lng = Number(vehicle.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
-    const marker = L.marker([lat, lng], { title: vehicle.name });
-    const popup = document.createElement('div');
-    const name = document.createElement('strong');
-    name.textContent = vehicle.name || 'Rental vehicle';
-    const rate = document.createElement('div');
-    rate.textContent = `₹${Number(vehicle.daily_rate || 0).toLocaleString('en-IN')} per day`;
-    popup.append(name, rate);
-    marker.bindPopup(popup).addTo(mm);
-  });
-
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(pos => {
-      const lat = pos.coords.latitude, lng = pos.coords.longitude;
-      mm.setView([lat, lng], 13);
-      L.marker([lat, lng], {
-        icon: L.divIcon({ className:'', html:'<div class="u-dot"></div>', iconAnchor:[7,7] }),
-        title: 'Your approximate location', zIndexOffset: 500
-      }).addTo(mm);
-    }, () => {}, { enableHighAccuracy:false, maximumAge:300000, timeout:5000 });
-  }
-});
-</script>
-<script>
-window.addEventListener('DOMContentLoaded', function () {
-  const button = document.getElementById('findNearbyShops');
-  const areaButton = document.getElementById('searchShopArea');
-  const areaInput = document.getElementById('shopAreaQuery');
-  const results = document.getElementById('nearbyShopsResults');
-  if (!button || !areaButton || !areaInput || !results) return;
-
-  function safeText(value) { const node=document.createElement('span'); node.textContent=value || ''; return node.innerHTML; }
-  function searchNearby(point) {
-    results.className='shops-state';
-    results.textContent='Searching for nearby rental shops…';
-    button.disabled=true; button.textContent='Searching…';
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),18000);
-    const params=new URLSearchParams();
-    if(point.lat!=null&&point.lng!=null){params.set('lat',point.lat);params.set('lng',point.lng);}
-    if(point.area) params.set('area',point.area);
-    fetch(`/api/customer/nearby-shops?${params.toString()}`,{signal:controller.signal})
-      .then(response=>{if(!response.ok) throw new Error('Search unavailable'); return response.json();})
-      .then(data=>{
-        const items=data.items||[];
-        if(!items.length){results.className='shops-state';results.innerHTML='No rental shops or available QuickRent vehicles were found. <a href="/customer/vehicles">Browse the full vehicle list</a>.';return;}
-        const isInventory=data.source==='quickrent-inventory';
-        const isVehicle=data.source==='quickrent-nearby'||isInventory;
-        const isOpenMapSearch=data.source==='open-map-search';
-        const isGooglePlaces=data.source==='google-places';
-        const isShop=data.source==='google-places'||data.source==='openstreetmap'||data.source==='photon'||isOpenMapSearch;
-        results.className='shops-list';
-        if(isVehicle){
-          const intro=document.createElement('div'); intro.className='shops-state';
-          intro.textContent=isInventory?'Shop locations are not mapped in this area yet. Here are vehicles currently available on QuickRent.':'No mapped rental shops were found nearby. Here are the closest available QuickRent vehicles.';
-          results.appendChild(intro);
-        }
-        results.insertAdjacentHTML('beforeend',items.map(item=>{
-          const distance=item.distance_km==null?NaN:Number(item.distance_km);
-          const meta=isOpenMapSearch?'OpenStreetMap search for this area':isShop?`Vehicle rental${Number.isFinite(distance)?` · ${distance.toFixed(1)} km away`:''}${isGooglePlaces&&item.rating!=null?` · ★ ${Number(item.rating).toFixed(1)}`:''}`:`${safeText(item.type)}${Number.isFinite(distance)?` · ${distance.toFixed(1)} km away`:''}${item.daily_rate!=null?` · ₹${Number(item.daily_rate).toLocaleString('en-IN')}/day`:''}`;
-          const address=item.address?safeText(item.address):'';
-          const coords=item.lat!=null&&item.lng!=null&&Number.isFinite(Number(item.lat))&&Number.isFinite(Number(item.lng));
-          const mapUrl=isOpenMapSearch?`https://www.openstreetmap.org/search?query=${encodeURIComponent(item.search_query||item.name)}`:`https://www.openstreetmap.org/directions?to=${encodeURIComponent(item.lat)},${encodeURIComponent(item.lng)}`;
-          const target=isShop&&(coords||isOpenMapSearch)?`<a class="shop-directions" href="${safeText(isGooglePlaces&&item.maps_url?item.maps_url:mapUrl)}" target="_blank" rel="noopener">${isOpenMapSearch?'Open map search':isGooglePlaces?'Google Maps':'Directions'}</a>`:`<a class="shop-directions" href="/customer/vehicles?type=${encodeURIComponent(item.type||'all')}">Browse</a>`;
-          return `<article class="shop-result"><div><div class="shop-result-name">${safeText(item.name)}</div><div class="shop-result-meta">${meta}</div>${address?`<div class="shop-result-address">${address}</div>`:''}</div>${target}</article>`;
-        }).join(''));
-      })
-      .catch(()=>{results.className='shops-state';results.innerHTML='Nearby search could not connect. You can still <a href="/customer/vehicles">browse and book available vehicles</a>.';})
-      .finally(()=>{clearTimeout(timer);button.disabled=false;button.textContent='Search again';});
-  }
-
-  function requestCurrentLocation(){
-    if(!navigator.geolocation){button.disabled=false;button.textContent='Location unavailable';results.className='shops-state';results.textContent='Location access is not supported by this browser. Search by city, area, or landmark instead.';return;}
-    button.disabled=true;button.textContent='Finding location…';
-    navigator.geolocation.getCurrentPosition(position=>searchNearby({lat:position.coords.latitude,lng:position.coords.longitude,area:areaInput.value.trim()}),()=>{
-      button.disabled=false;button.textContent='Try location again';
-      results.className='shops-state';results.textContent='We could not access your location. Enter a city, area, or landmark to find nearby rental shops.';
-    },{enableHighAccuracy:false,maximumAge:300000,timeout:10000});
-  }
-  button.addEventListener('click',requestCurrentLocation);
-  areaButton.addEventListener('click',()=>{
-    const area=areaInput.value.trim();
-    if(!area){areaInput.focus();results.className='shops-state';results.textContent='Enter a city, area, or landmark to search nearby rental shops.';return;}
-    searchNearby({area});
-  });
-  areaInput.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();areaButton.click();}});
-  requestCurrentLocation();
-});
-</script>
+<script src="/static/js/discovery.js" defer></script>
   <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
 </body>
 </html>
