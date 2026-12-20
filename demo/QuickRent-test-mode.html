@@ -11,36 +11,47 @@ main{width:min(100% - 2rem,650px);margin:2rem auto 4rem}h1,h2,h3,p{margin:0}h1{f
 header{display:flex;align-items:center;gap:.8rem;margin-bottom:.9rem}
 .mark{background:#2b2b2b;color:white;border-radius:10px;display:grid;place-items:center;width:46px;height:46px;flex:none}
 .mark svg{width:32px;height:32px}.pill{display:inline-block;background:#e9edf2;color:#314965;font-size:.8rem;font-weight:700;padding:.15rem .55rem;border-radius:999px}
-.notice{padding:.8rem 1rem;background:#e9edf2;border-radius:10px;color:#26394f;margin-bottom:1rem}
-nav{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}button{font:inherit;font-weight:650;background:#fff;color:#222;border:1px solid #aaa;min-height:44px;padding:.45rem .75rem;border-radius:8px;cursor:pointer}
-nav button{flex:1 0 auto}button:hover{background:#ececec}button[aria-pressed=true],.primary{background:#2b2b2b;color:#fff;border-color:#2b2b2b}
-button[aria-pressed=true]:hover,.primary:hover{background:#444}button:disabled{cursor:default;opacity:.65}button:focus-visible, summary:focus-visible{outline:3px solid #536b8b;outline-offset:2px}
+button{font:inherit;font-weight:650;background:#fff;color:#222;border:1px solid #aaa;min-height:44px;padding:.45rem .75rem;border-radius:8px;cursor:pointer}
+button:hover{background:#ececec}.primary{background:#2b2b2b;color:#fff;border-color:#2b2b2b}
+.primary:hover{background:#444}button:disabled{cursor:default;opacity:.65}button:focus-visible,a:focus-visible{outline:3px solid #536b8b;outline-offset:2px}
 .panel{background:#fff;border:1px solid #dedede;border-radius:12px;padding:1rem;margin:.7rem 0}
 .row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem}.row + .row{margin-top:.65rem;padding-top:.65rem;border-top:1px solid #e5e5e5}
 .activities{padding-left:1.15rem;margin:.7rem 0 0}.activities li{margin:.35rem 0}
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.5rem;margin-top:.75rem}.metric{padding:.5rem .65rem;background:#f5f5f5;border-radius:7px}.metric strong{display:block;font-size:1.22rem}
 #feedback:empty{display:none}#feedback{margin:.7rem 0;color:#314965;font-weight:600}
 footer{margin-top:1.2rem}.actions{display:flex;flex-wrap:wrap;gap:.4rem}
+[hidden]{display:none!important}
+#landing{min-height:80vh;min-height:80dvh;display:grid;place-content:center;justify-items:center;gap:1.4rem;width:100%}
+#landing header{margin:0;flex-direction:column;gap:.55rem}
+#landing .mark{width:58px;height:58px;border-radius:12px}
+#landing .mark svg{width:38px;height:38px}
+#landing h1{font-size:1.85rem}
+.role-links{display:grid;gap:.65rem;width:min(65vw,260px)}
+.role-links a{display:grid;place-items:center;min-height:48px;padding:.55rem .75rem;text-align:center;text-decoration:none;border:1px solid #2b2b2b;border-radius:8px;background:#2b2b2b;color:#fff;font-weight:650}
+.role-links a:hover{background:#444}
+.workspace-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.75rem}
+.workspace-top a{display:inline-flex;align-items:center;min-height:44px;color:#2b2b2b}
 </style>
 </head>
 <body>
 <main>
-  <header>
+  <section id="landing" aria-label="QuickRent role selection">
+    <header>
     <div class="mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M4 21h3a2 2 0 1 1 4 0h6a2 2 0 1 1 4 0h7v-4l-3-1-2.5-5h-9L11 16l-5 1v4z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-    <div><h1>QuickRent</h1><span class="pill">Test mode</span></div>
-  </header>
-  <p class="notice">Choose a role without signing in. Only sample vehicles and bookings are used. Nothing is sent to QuickRent.</p>
-  <nav aria-label="Choose a test role">
-    <button type="button" data-role="customer" aria-pressed="false">Customer</button>
-    <button type="button" data-role="owner" aria-pressed="false">Shop Owner</button>
-    <button type="button" data-role="admin" aria-pressed="false">Admin Panel</button>
-  </nav>
-  <div id="feedback" role="status" aria-atomic="true"></div>
-  <section id="view" aria-label="Test workspace">
-    <div class="panel"><h2>Try a booking from both sides</h2><p class="muted">Request a rental as Customer, accept it as Shop Owner, then see both actions in Admin Panel.</p></div>
+      <h1>QuickRent</h1>
+    </header>
+    <nav class="role-links" aria-label="Choose a test role">
+      <a href="#/customer">Customer</a>
+      <a href="#/shop-owner">Shop Owner</a>
+      <a href="#/admin">Admin Panel</a>
+    </nav>
   </section>
-  <footer><button type="button" id="reset">Reset sample data</button><p class="muted">Changes are kept only in this tab and cleared when you reload.</p></footer>
-  <noscript><p>Enable JavaScript in your browser to try the interactive demo.</p></noscript>
+  <section id="workspace" hidden aria-label="Test workspace">
+    <div class="workspace-top"><a href="#/">Back to roles</a><span class="pill">Test mode</span></div>
+    <div id="feedback" role="status" aria-atomic="true"></div>
+    <div id="view"></div>
+    <footer><button type="button" id="reset">Reset sample data</button></footer>
+  </section>
 </main>
 <script>
 'use strict';
@@ -51,6 +62,9 @@ const inventory = [
 ];
 const labels = {pending:'Awaiting approval', approved:'Approved', declined:'Declined', cancelled:'Cancelled', completed:'Completed'};
 const roleNames = {customer:'Customer',owner:'Shop Owner',admin:'Admin Panel'};
+const routes = {'#/customer':'customer','#/shop-owner':'owner','#/admin':'admin'};
+const landing = document.querySelector('#landing');
+const workspace = document.querySelector('#workspace');
 const open = ['pending','approved'];
 const view = document.querySelector('#view');
 const feedback = document.querySelector('#feedback');
@@ -84,7 +98,6 @@ function fleet(customer) {
 }
 function render() {
   if (!role) return;
-  document.querySelectorAll('[data-role]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.role===role)));
   let content = '<h2 id="work-heading" tabindex="-1">'+roleNames[role]+'</h2>';
   if (role==='customer') content += '<div class="panel"><h3>Available fleet · Local Garage</h3>'+fleet(true)+'</div><div class="panel"><h3>My bookings</h3>'+bookingRows(role)+'</div>';
   if (role==='owner') content += '<p class="muted">Local Garage · Demo storefront</p><div class="panel"><h3>Incoming bookings</h3>'+bookingRows(role)+'</div><div class="panel"><h3>Your fleet</h3>'+fleet(false)+'</div>';
@@ -114,14 +127,20 @@ function apply(action,id) {
   b.status=to;
   return label+' '+vehicle(b.vehicle).name+' · '+reference(b);
 }
-document.querySelector('nav').addEventListener('click',event=>{
-  const choice=event.target.closest('button[data-role]');
-  if (!choice || !Object.hasOwn(roleNames,choice.dataset.role)) return;
-  role=choice.dataset.role;
-  feedback.textContent='';
-  render();
-  document.querySelector('#work-heading').focus();
-});
+function showRoute(moveFocus) {
+  role = Object.hasOwn(routes,location.hash) ? routes[location.hash] : null;
+  landing.hidden = role !== null;
+  workspace.hidden = role === null;
+  feedback.textContent = '';
+  document.title = role ? roleNames[role]+' · QuickRent Test Mode' : 'QuickRent · Test mode';
+  if (role) {
+    render();
+    if (moveFocus) document.querySelector('#work-heading').focus();
+  } else if (moveFocus) {
+    landing.querySelector('a').focus();
+  }
+}
+window.addEventListener('hashchange',()=>showRoute(true));
 view.addEventListener('click',event=>{
   const target=event.target.closest('button[data-action]');
   if (!target) return;
@@ -138,6 +157,7 @@ document.querySelector('#reset').addEventListener('click',()=>{
   feedback.textContent='Sample data reset.';
 });
 reset();
+showRoute(false);
 </script>
 </body>
 </html>
