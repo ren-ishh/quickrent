@@ -3,7 +3,7 @@ from supabase import ClientOptions, create_client
 from supabase_auth.errors import AuthApiError
 from werkzeug.local import LocalProxy
 from postgrest.exceptions import APIError
-from marketplace import complete_owner_setup, identifier, register_marketplace
+from marketplace import complete_owner_setup, identifier, published_shops, register_marketplace
 from secrets import compare_digest, token_urlsafe
 from time import time
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -12,7 +12,7 @@ from functools import wraps
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail
 import os, random, string
-import rental_shops as shops
+import local_shops
 from datetime import datetime
 from werkzeug.utils import secure_filename
 
@@ -768,9 +768,10 @@ def customer_dashboard():
 
 @app.get('/api/customer/nearby-shops')
 def customer_nearby_shops():
-    if not app.config['MARKETPLACE_ENABLED']:
-        return jsonify(success=False, error='The shop directory is temporarily unavailable.'), 503
-    return shops.search(public_database)
+    def storefronts():
+        return published_shops(public_database())
+
+    return local_shops.search(storefronts if app.config['MARKETPLACE_ENABLED'] else None)
 
 
 @app.get('/customer/explore')

@@ -7,7 +7,7 @@
       </svg>Use my location
     </button>
   </div>
-  <form id="shopSearch" role="search">
+  <form id="shopSearch" role="search"{% if config.get('MARKETPLACE_ENABLED') %} data-marketplace{% endif %}>
     <input id="shopAreaQuery" type="search" minlength="2" maxlength="140" required
            placeholder="City, area or landmark" aria-label="City, area or landmark">
     <button id="searchShopArea">Search</button>
@@ -21,13 +21,20 @@
       <p id="mapError" hidden>Map unavailable. You can still search the list.</p>
     </div>
     <div class="discovery-results">
-      <p role="status" id="shopStatus">Loading registered shops…</p>
-      <div class="discover-actions">
-        <button type="button" id="shopRetry" hidden>Try again</button>
-        <button type="button" id="allShops" hidden>All locations</button>
+      <div class="result-heading">
+        <p role="status" id="shopStatus">Enter an area or use your location to find rental shops.</p>
+        <button type="button" id="allShops" hidden>Clear</button>
       </div>
+      <div class="discover-actions">
+        <a id="mapSearchLink" target="_blank" rel="noopener noreferrer" hidden>Search Google Maps</a>
+        <button type="button" id="shopRetry" hidden>Try again</button>
+      </div>
+      <p id="shopNotice" role="status" hidden></p>
       <div id="nearbyShopsResults"></div>
-      <p class="shop-credit">Only shops registered with QuickRent appear here. <a href="/shop/register">List your shop</a></p>
+      <p class="shop-credit" id="sourceCredit" hidden></p>
+      {% if config.get('MARKETPLACE_ENABLED') %}
+        <p class="shop-credit">Bookings are available at QuickRent shops only. <a href="/shop/register">List your shop</a></p>
+      {% endif %}
     </div>
   </div>
 </section>

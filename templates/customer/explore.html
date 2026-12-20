@@ -16,7 +16,11 @@
   <main class="explore">
     <div class="explore-bar">
       <h1>Explore</h1>
-      <a href="/browse">All vehicles →</a>
+      {% if customer or config.get('MARKETPLACE_ENABLED') %}
+        <a href="/browse">All vehicles →</a>
+      {% else %}
+        <a href="/customer/dashboard">Home</a>
+      {% endif %}
     </div>
     {% include 'customer/shop_search.html' %}
   </main>

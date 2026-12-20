@@ -136,7 +136,9 @@ class MarketplaceTests(unittest.TestCase):
             self.assertEqual(rpc.request.headers['Authorization'], 'Bearer rider-fixture')
             self.assertEqual(shops.request.headers['Authorization'], 'Bearer public-fixture')
 
-    def test_explore_lists_only_published_stores_and_links_to_their_fleet(self):
+    @patch('local_shops.nearby', return_value=[])
+    @patch('local_shops.resolve_area', return_value=((18.52,73.85),'Pune'))
+    def test_explore_lists_only_published_stores_and_links_to_their_fleet(self, resolve, nearby):
         with patch.object(quickrent, 'public_database', return_value=self.db):
             for query in ['all=1','area=pune','area=Public+Shop','lat=18.52&lng=73.85']:
                 response = self.client.get('/api/customer/nearby-shops?' + query)
@@ -148,9 +150,10 @@ class MarketplaceTests(unittest.TestCase):
             self.assertEqual(self.client.get('/api/customer/nearby-shops?lat=nan&lng=2').status_code,400)
             self.assertEqual(self.client.get('/api/customer/nearby-shops?lng=2').status_code,400)
 
-    def test_landmark_centers_existing_shops_only(self):
+    @patch('local_shops.nearby', return_value=[])
+    def test_landmark_centers_existing_shops_only(self, nearby):
         with patch.object(quickrent, 'public_database', return_value=self.db), patch(
-            'rental_shops.resolve_area', return_value=((18.51,73.85),'Station')):
+            'local_shops.resolve_area', return_value=((18.51,73.85),'Station')):
             data = self.client.get('/api/customer/nearby-shops?area=Station').json
             self.assertEqual(data['items'][0]['distance_km'], 1.1)
             self.assertEqual(data['items'][0]['name'], 'Local Garage')
@@ -190,9 +193,24 @@ class MarketplaceTests(unittest.TestCase):
             self.assertEqual(self.client.post('/api/customer/bookings/create',json={'vehicle_id':'near'}).status_code,401)
             provider.assert_not_called()
 
-    def test_area_search_can_recover_after_provider_or_directory_failure(self):
+    def test_local_directions_never_grant_booking_access(self):
+        place = dict(name='Outside rental',kind='Car rental',lat=18.519,lng=73.85,source='openstreetmap')
+        with patch('local_shops.nearby', return_value=[place]), patch.object(
+                quickrent,'public_database',return_value=self.db):
+            response = self.client.get('/api/customer/nearby-shops?lat=18.52&lng=73.85')
+            shop, local = response.json['items']
+            self.assertEqual(shop['url'],'/shops/local-garage')
+            self.assertEqual(local['name'],place['name'])
+            self.assertNotIn('url',local)
+            with patch.object(quickrent,'public_database',side_effect=ReadTimeout('unavailable')):
+                result=self.client.get('/api/customer/nearby-shops?lat=18.52&lng=73.85')
+                self.assertEqual(result.status_code,200)
+                self.assertEqual(result.json['items'],[local])
+
+    @patch('local_shops.nearby', return_value=None)
+    def test_area_search_can_recover_after_provider_or_directory_failure(self, nearby):
         with patch.object(quickrent,'public_database',return_value=self.db), patch(
-                'rental_shops.resolve_area', side_effect=ValueError):
+                'local_shops.resolve_area', side_effect=ValueError):
             self.assertEqual(self.client.get('/api/customer/nearby-shops?area=Unknown').status_code,503)
             self.assertEqual(self.client.get('/api/customer/nearby-shops?area=Pune').status_code,200)
         with patch.object(quickrent,'public_database',side_effect=ReadTimeout('unavailable')):

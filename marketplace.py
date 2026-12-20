@@ -1,6 +1,6 @@
 """Public catalog and owner workspace. Provider state stays server-side."""
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
-from math import asin, cos, isfinite, radians, sin, sqrt
+from local_shops import coordinates, distance_km, search_key
 from secrets import compare_digest, token_urlsafe
 from functools import wraps
 import re
@@ -30,19 +30,6 @@ def text_field(values, name, limit, required=False):
         raise ValueError(f'{label} is required and must be at most {limit} characters.'
                          if required else f'{label} must be at most {limit} characters.')
     return value
-
-
-def coordinates(values):
-    raw_lat, raw_lng = values.get('latitude'), values.get('longitude')
-    if raw_lat in (None, '') and raw_lng in (None, ''):
-        return None, None
-    try:
-        lat, lng = float(raw_lat), float(raw_lng)
-    except (TypeError, ValueError):
-        raise ValueError('Enter both latitude and longitude, or leave both blank.') from None
-    if not (isfinite(lat) and isfinite(lng) and -90 <= lat <= 90 and -180 <= lng <= 180):
-        raise ValueError('Enter a latitude from −90 to 90 and longitude from −180 to 180.')
-    return lat, lng
 
 
 def shop_fields(values):
@@ -102,10 +89,17 @@ def vehicle_fields(values):
     }
 
 
-def distance_km(a, b):
-    lat1, lng1, lat2, lng2 = map(radians, (*a, *b))
-    h = sin((lat2-lat1)/2)**2 + cos(lat1)*cos(lat2)*sin((lng2-lng1)/2)**2
-    return 6371 * 2 * asin(sqrt(min(1, h)))
+def published_shops(client):
+    rows = []
+    while True:
+        page = (client.table('shop_profiles').select('id,name,slug,city,address,latitude,longitude')
+                .eq('is_published', True).order('id').range(len(rows), len(rows)+499).execute().data or [])
+        for shop in page:
+            rows.append(dict(name=shop['name'], city=shop['city'], address=shop['address'],
+                             lat=shop['latitude'], lng=shop['longitude'], source='quickrent',
+                             url=url_for('public_shop', slug=shop['slug'])))
+        if len(page) < 500:
+            return rows
 
 
 def first(query):
@@ -162,10 +156,6 @@ DISCOVERY_SORTS = {
     'price_high': 'Price: high to low',
     'rating': 'Highest verified rating',
 }
-
-def search_key(value):
-    return ''.join(char for char in unicodedata.normalize('NFKD', str(value or '').casefold())
-                   if not unicodedata.combining(char))
 
 def budget_filter(raw):
     if not raw or len(raw) > 12:
