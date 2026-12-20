@@ -209,7 +209,7 @@ def sidebar_component():
 # ══════════════════════════════════════
 @app.get('/')
 def role_home():
-    return render_template('role_home.html')
+    return sample_role_demo()
 
 @app.get('/browse')
 def browse_published_vehicles():
