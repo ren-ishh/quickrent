@@ -203,6 +203,11 @@ def sidebar_component():
 # ══════════════════════════════════════
 # ADMIN PORTAL PAGES
 # ══════════════════════════════════════
+@app.get('/demo')
+def sample_role_demo():
+    # Standalone sample data; no session, database or payment access.
+    return app.send_static_file('demo/index.html')
+
 @app.route('/')
 @app.route('/dashboard')
 @login_required
