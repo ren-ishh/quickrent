@@ -154,7 +154,7 @@
          class="flex items-center justify-between py-3.5 no-underline">
         <div class="flex items-center gap-3">
           <span class="text-lg">🚪</span>
-          <span class="text-sm font-medium" style="color:#dc2626;">Sign Out</span>
+          <span class="text-sm font-medium" style="color:#dc2626;">{{ 'Switch role' if config.PREVIEW else 'Sign Out' }}</span>
         </div>
         <svg class="w-4 h-4" style="color:#dc2626;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/>

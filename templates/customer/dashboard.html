@@ -371,7 +371,7 @@
     <a class="account-link" href="/customer/bookings"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 10h18"/></svg>My bookings</a>
     <a class="account-link" href="/customer/wishlist"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>Saved vehicles</a>
   </nav>
-  <a class="account-signout" href="/customer/logout">Sign out</a>
+  <a class="account-signout" href="/customer/logout">{{ 'Switch role' if config.PREVIEW else 'Sign out' }}</a>
 </aside>
 
 <main>

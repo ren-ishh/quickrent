@@ -13,7 +13,11 @@ from werkzeug.utils import secure_filename
 app = Flask(__name__)
 app.secret_key = FLASK_SECRET_KEY
 
-db: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+if __name__ == '__main__' and os.getenv('QUICKRENT_PREVIEW', '1') == '1':
+    from preview import setup_preview
+    db = setup_preview(app)
+else:
+    db: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # ══════════════════════════════════════
 # GLOBAL VARIABLES FOR ALL HTML TEMPLATES
