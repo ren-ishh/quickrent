@@ -103,3 +103,8 @@ html.dark .market {
 }
 
 .market [data-shortlist-panel]{margin-top:.9rem}.market [data-shortlist-panel] summary{cursor:pointer;min-height:36px;align-content:center}.market [data-shortlist-panel] ul{padding:0;margin:0;list-style:none}.market [data-shortlist-panel] li{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;padding:.4rem 0}.market [data-shortlist-actions]{justify-content:flex-start}.market .vehicle-card [data-shortlist-actions]{border-top:0;margin-top:0;padding-top:.15rem}.market [data-shortlist-status]:empty{display:none}.market [data-manual-share]{flex:1 0 100%}
+
+.market-install-help { flex-basis:100%; min-width:0; }
+.market-install-help[hidden] { display:none; }
+.market-install-help summary { min-height:44px; padding-block:.7rem; cursor:pointer; font-weight:650; }
+.market-install-help p { max-width:65ch; margin-block:0 .6rem; }

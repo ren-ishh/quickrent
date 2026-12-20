@@ -20,13 +20,21 @@
     {% if customer %}<a href="{{ url_for('customer_bookings') }}">My bookings</a>{% elif shop_owner %}<a href="{{ url_for('shop_dashboard') }}">Shop workspace</a>{% elif user %}<a href="{{ url_for('dashboard') }}">Staff dashboard</a>{% else %}<a href="{{ url_for('customer_login') }}">Sign in</a>{% endif %}
   </nav>
 </div></header>
-<main class="market-wrap" id="content">
+<main class="market-wrap" id="content" tabindex="-1">
 {% for category, message in get_flashed_messages(with_categories=true) %}
 <div class="{{ 'market-error' if category == 'error' else 'market-card' }}" role="status">{{ message }}</div>
 {% endfor %}
 {% block content %}{% endblock %}</main>
 <footer class="market-footer"><div class="market-wrap"><strong>QuickRent</strong><span>Local shops. Clear prices. Reviews from completed rentals.</span></div>
-<div class="market-wrap market-install"><button type="button" class="market-button market-secondary market-button-small" data-install-app hidden>Install QuickRent</button><span class="market-muted" data-install-status role="status"></span></div>
+<div class="market-wrap market-install">
+  <button type="button" class="market-button market-secondary market-button-small" data-install-app hidden>Install QuickRent</button>
+  <details class="market-install-help" data-install-help>
+    <summary>Add QuickRent to your home screen</summary>
+    <p><strong>iPhone or iPad:</strong> In Safari, open Share and choose Add to Home Screen. If offered, turn on Open as Web App.</p>
+    <p><strong>Other browsers:</strong> Look in the browser menu for Install app or Add to Home Screen.</p>
+  </details>
+  <span class="market-muted" data-install-status role="status"></span>
+</div>
 </footer>
 </body>
 </html>

@@ -28,7 +28,10 @@ for (const fields of document.querySelectorAll('[data-location-fields]')) {
 
 const installButton = document.querySelector('[data-install-app]');
 const installStatus = document.querySelector('[data-install-status]');
-if (installButton && !window.matchMedia('(display-mode: standalone)').matches) {
+const installHelp = document.querySelector('[data-install-help]');
+const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+if (installed && installHelp) installHelp.hidden = true;
+if (installButton && !installed) {
   let installPrompt;
   window.addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
@@ -37,16 +40,24 @@ if (installButton && !window.matchMedia('(display-mode: standalone)').matches) {
   });
   installButton.addEventListener('click', async () => {
     if (!installPrompt) return;
-    installButton.hidden = true;
+    const prompt = installPrompt;
+    installPrompt = undefined;
+    const restoreFocus = document.activeElement === installButton;
+    installButton.disabled = true;
     try {
-      await installPrompt.prompt();
-      const result = await installPrompt.userChoice;
+      await prompt.prompt();
+      const result = await prompt.userChoice;
       if (result.outcome === 'accepted' && installStatus) installStatus.textContent = 'QuickRent can open from your home screen.';
     } catch {
       if (installStatus) installStatus.textContent = 'To install, use your browser’s app menu.';
     } finally {
-      installPrompt = undefined;
+      installButton.disabled = false;
+      installButton.hidden = !installPrompt;
+      if (restoreFocus && !installHelp?.hidden) installHelp?.querySelector('summary')?.focus();
     }
   });
-  window.addEventListener('appinstalled', () => { installButton.hidden = true; });
+  window.addEventListener('appinstalled', () => {
+    installButton.hidden = true;
+    if (installHelp) installHelp.hidden = true;
+  });
 }
