@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>QuickRent · {{ "Rider sign-in" if customer_entry else "Shop Owner sign-in" }}</title>
+  {% include 'components/theme_head.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
   {% include 'components/pwa_head.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/brand.css') }}"/>
   <script src="{{ url_for('static', filename='js/auth.js') }}" defer></script>
-  <script>try { if (localStorage.getItem('qr-theme') === 'dark') document.documentElement.classList.add('dark'); } catch (_) {}</script>
 </head>
 <body class="auth-page {{ 'auth-page--customer' if customer_entry else 'auth-page--admin' }}">
   <main class="auth-shell">

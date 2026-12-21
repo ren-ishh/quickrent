@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>QuickRent — Settings</title>
+  {% include 'components/theme_head.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
-  <script>(function(){const t=localStorage.getItem('qr-theme')||'light';document.documentElement.classList.add(t);})();</script>
 </head>
 <body class="flex overflow-hidden" style="background:var(--bg-page);height:100vh;height:100dvh;">
 
@@ -323,7 +323,6 @@
   </div>
 </div>
 
-<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 <script>window.QR_PAGE = 'settings';</script>
 <script src="{{ url_for('static', filename='js/sidebar.js') }}"></script>
 
@@ -373,21 +372,10 @@ function togglePref(btn) {
 }
 
 function setThemePref(theme) {
-  document.getElementById('themeLight').style.borderColor = theme === 'light' ? '#222222' : 'var(--border)';
-  document.getElementById('themeDark').style.borderColor  = theme === 'dark'  ? '#222222' : 'var(--border)';
-  document.documentElement.classList.remove('light','dark');
-  document.documentElement.classList.add(theme);
-  localStorage.setItem('qr-theme', theme);
-  const isDark = theme === 'dark';
-  document.getElementById('iconSun').classList.toggle('hidden', !isDark);
-  document.getElementById('iconMoon').classList.toggle('hidden', isDark);
+  applyQuickRentTheme(theme, true);
 }
 
-window.addEventListener('DOMContentLoaded', function() {
-  const t = localStorage.getItem('qr-theme') || 'light';
-  setThemePref(t);
-  renderAdminList();
-});
+window.addEventListener('DOMContentLoaded', renderAdminList);
 
 // ── Generic modal ──────────────────────────────────────────────
 function openModal(id)  { document.getElementById(id).classList.remove('hidden'); }

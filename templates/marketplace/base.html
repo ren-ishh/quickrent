@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="{% block viewport %}width=device-width, initial-scale=1{% endblock %}">
 <meta name="referrer" content="no-referrer">
 {% include 'components/pwa_head.html' %}
 <title>{% block title %}QuickRent{% endblock %}</title>
+  {% include 'components/theme_head.html' %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/marketplace.css') }}">
 <script src="{{ url_for('static', filename='js/marketplace.js') }}" defer></script>

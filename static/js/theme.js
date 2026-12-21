@@ -1,27 +1,45 @@
-// Apply saved theme before paint
-(function () {
-  const saved = localStorage.getItem('qr-theme') || 'light';
-  document.documentElement.classList.remove('light', 'dark');
-  document.documentElement.classList.add(saved);
-})();
+// Dark by default; a previously selected light or dark theme still wins.
+const QUICKRENT_THEME_KEY = 'qr-theme';
 
-function toggleTheme() {
-  const html   = document.documentElement;
-  const isDark = html.classList.contains('dark');
-  html.classList.remove('light', 'dark');
-  html.classList.add(isDark ? 'light' : 'dark');
-  localStorage.setItem('qr-theme', isDark ? 'light' : 'dark');
-
-  const sun  = document.getElementById('iconSun');
-  const moon = document.getElementById('iconMoon');
-  if (sun)  sun.classList.toggle('hidden', isDark);
-  if (moon) moon.classList.toggle('hidden', !isDark);
+function getQuickRentTheme() {
+  return document.documentElement.classList.contains('light') ? 'light' : 'dark';
 }
 
-window.addEventListener('DOMContentLoaded', function () {
-  const isDark = document.documentElement.classList.contains('dark');
-  const sun    = document.getElementById('iconSun');
-  const moon   = document.getElementById('iconMoon');
-  if (sun)  sun.classList.toggle('hidden', !isDark);
-  if (moon) moon.classList.toggle('hidden', isDark);
-});
+function syncQuickRentThemeControls() {
+  const dark = getQuickRentTheme() === 'dark';
+  const sun = document.getElementById('iconSun');
+  const moon = document.getElementById('iconMoon');
+  const toggle = document.getElementById('themeToggle');
+  if (sun) sun.classList.toggle('hidden', !dark);
+  if (moon) moon.classList.toggle('hidden', dark);
+  if (toggle) toggle.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+  for (const mode of ['light', 'dark']) {
+    const control = document.getElementById(mode === 'light' ? 'themeLight' : 'themeDark');
+    if (!control) continue;
+    const selected = mode === getQuickRentTheme();
+    control.setAttribute('aria-pressed', String(selected));
+    control.style.borderColor = selected ? 'var(--text-primary)' : 'var(--border)';
+  }
+}
+
+function applyQuickRentTheme(theme, remember = false) {
+  const mode = theme === 'light' ? 'light' : 'dark';
+  const classes = document.documentElement.classList;
+  classes.toggle('dark', mode === 'dark');
+  classes.toggle('light', mode === 'light');
+  if (remember) {
+    try { localStorage.setItem(QUICKRENT_THEME_KEY, mode); } catch (_) {}
+  }
+  syncQuickRentThemeControls();
+}
+
+function toggleTheme() {
+  applyQuickRentTheme(getQuickRentTheme() === 'dark' ? 'light' : 'dark', true);
+}
+
+(() => {
+  let saved;
+  try { saved = localStorage.getItem(QUICKRENT_THEME_KEY); } catch (_) {}
+  applyQuickRentTheme(saved);
+  document.addEventListener('DOMContentLoaded', syncQuickRentThemeControls);
+})();

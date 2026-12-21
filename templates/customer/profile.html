@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>QuickRent — Profile</title>
+  {% include 'components/theme_head.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
-  <script>(function(){const t=localStorage.getItem('qr-theme')||'light';document.documentElement.classList.add(t);})();</script>
   {% include 'components/pwa_head.html' %}
 </head>
 <body style="background:var(--bg-page);min-height:100dvh;">
@@ -171,7 +171,6 @@
 
 {% include 'customer/nav.html' %}
 
-<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 <script>
 async function saveProfile() {
   const name  = document.getElementById('p_name').value.trim();

@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>My bookings · QuickRent</title>
+  {% include 'components/theme_head.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/bookings.css') }}">
   {% include 'components/pwa_head.html' %}
-  <script>try { if (localStorage.getItem('qr-theme') === 'dark') document.documentElement.classList.add('dark'); } catch (_) {}</script>
   <script src="{{ url_for('static', filename='js/booking-list.js') }}" defer></script>
 </head>
 <body class="rider-bookings">
@@ -96,6 +96,5 @@
   </form>
 </dialog>
 {% include 'customer/nav.html' %}
-<script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
 </body>
 </html>
