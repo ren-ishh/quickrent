@@ -64,11 +64,6 @@ html.dark .bnav-item:active { background:rgba(255,255,255,.12); }
 </style>
 
 <nav class="bottom-nav" aria-label="Customer navigation">
-  <a href="{{ url_for('marketplace') }}" class="bnav-item">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m15 9-2 4-4 2 2-4z"/></svg>
-    <span class="bnav-label">Explore</span>
-  </a>
-
   <a href="/customer/dashboard"
      class="bnav-item {% if current_page == 'home' %}active{% endif %}">
     <svg viewBox="0 0 24 24">
@@ -79,13 +74,8 @@ html.dark .bnav-item:active { background:rgba(255,255,255,.12); }
   </a>
 
   <a href="/customer/explore"
-     class="bnav-item {% if current_page == 'vehicles' %}active{% endif %}">
-    <svg viewBox="0 0 24 24">
-      <path d="M5 17H3v-5l2.5-6h11L19 12v5h-2"/>
-      <circle cx="7.5" cy="17.5" r="1.5"/>
-      <circle cx="16.5" cy="17.5" r="1.5"/>
-      <path d="M5 12h14"/>
-    </svg>
+     class="bnav-item {% if current_page == 'vehicles' %}active{% endif %}"{% if current_page == 'vehicles' %} aria-current="page"{% endif %}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m15 9-2 4-4 2 2-4z"/></svg>
     <span class="bnav-label">Explore</span>
   </a>
 
