@@ -18,7 +18,7 @@
   <div class="market-card-foot">
     <div><strong class="market-price">₹{{ '{:,.2f}'.format(vehicle.daily_rate|float) }}</strong> / day</div>
     {% if vehicle.status == 'available' %}
-      <a class="market-button" href="{{ url_for('customer_vehicles', vehicle_id=vehicle.id) }}">View booking options</a>
+      <a class="market-button" href="{{ url_for('customer_vehicles', vehicle_id=vehicle.id) }}">{{ "View booking options" if customer else "Sign in to book" }}</a>
     {% else %}
       <span class="market-badge">Currently unavailable</span>
     {% endif %}

@@ -1,0 +1,41 @@
+{% extends 'marketplace/dashboard.html' %}
+{% from 'marketplace/_owner_icons.html' import owner_icon %}
+{% block title %}Shop Owner preview · QuickRent{% endblock %}
+{% block content %}
+<section id="overview" class="owner-hero" aria-labelledby="owner-title">
+  <p class="owner-kicker">Shop Owner · Preview</p>
+  <h1 id="owner-title">Your shop dashboard</h1>
+  <p>Explore the tools before you sign in. Your shop’s records are private.</p>
+  <a class="owner-primary" href="{{ url_for('shop_sign_in') }}">{{ owner_icon('storefront') }}Sign in to manage your shop</a>
+  <dl class="owner-stats">
+    <div><dt>Available</dt><dd aria-label="Shown after sign-in">—</dd></div>
+    <div><dt>Pending</dt><dd aria-label="Shown after sign-in">—</dd></div>
+    <div><dt>Active</dt><dd aria-label="Shown after sign-in">—</dd></div>
+  </dl>
+</section>
+{% set tools = [
+  ('fleet','Vehicles','List a vehicle','Add cars, bikes, or scooters. Set daily rates and keep availability up to date.'),
+  ('bookings','Bookings','Manage bookings','See requests, accept or decline them, and keep track of rental history.'),
+  ('payments','Payments','View payment status','Check what has been paid on recent bookings.'),
+  ('reviews','Reviews','Read your shop’s reviews','Read verified feedback from riders who completed a rental.'),
+  ('storefront','Storefront','Edit your storefront','Update your public shop details and choose when to publish.')
+] %}
+<section class="market-section" aria-labelledby="tools-title">
+  <h2 id="tools-title">Shop tools</h2>
+  <nav class="owner-tools" aria-label="Shop workspace sections">
+    {% for key, label, action, copy in tools %}
+    <a href="#{{ key }}" class="market-card"><span class="owner-tool-icon">{{ owner_icon(key) }}</span><span><strong>{{ label }}</strong><small>{{ action }}</small></span></a>
+    {% endfor %}
+  </nav>
+</section>
+{% for key, label, action, copy in tools %}
+<section id="{{ key }}" class="market-section" aria-labelledby="{{ key }}-title">
+  <h2 id="{{ key }}-title">{{ label }}</h2>
+  <div class="market-card owner-preview-tool">
+    <p>{{ copy }}</p>
+    <a class="market-button market-button-small" href="{{ url_for('shop_sign_in') }}">Sign in to {{ action|lower }}</a>
+  </div>
+</section>
+{% endfor %}
+<div class="market-section"><a href="{{ url_for('shop_register') }}">New to QuickRent? Register your shop</a></div>
+{% endblock %}

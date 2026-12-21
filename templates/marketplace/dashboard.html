@@ -11,13 +11,13 @@
 {% block header %}
 <header class="market-header owner-topbar"><div class="market-wrap market-header-inner">
   <a class="market-brand" href="{{ url_for('marketplace') }}"><img src="{{ url_for('static', filename='pwa/quickrent.svg') }}" width="32" height="32" alt="">QuickRent</a>
-  {% if shop %}<form method="post" action="{{ url_for('shop_logout') }}">
+  {% if preview %}<a class="owner-signout owner-preview-access" href="{{ url_for('shop_sign_in') }}">Sign in</a>{% elif shop %}<form method="post" action="{{ url_for('shop_logout') }}">
     <input type="hidden" name="form_token" value="{{ form_token }}"><button type="submit" class="owner-signout">Sign out</button>
   </form>{% endif %}
 </div></header>
 {% endblock %}
 {% block page_navigation %}
-{% if shop %}
+{% if shop or preview %}
 <nav class="owner-dock" aria-label="Shop navigation">
   {% for key, text in [('overview','Home'),('fleet','Vehicles'),('bookings','Bookings'),('storefront','Shop')] %}
     <a href="#{{ key }}" data-owner-nav="{{ key }}"{% if loop.first %} aria-current="location"{% endif %}>{{ owner_icon(key) }}<span>{{ text }}</span></a>

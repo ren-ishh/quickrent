@@ -53,3 +53,6 @@ html.dark .owner-dock a[aria-current], html.dark .owner-dock a:hover { backgroun
   .owner-tools small { display: none; }
   .owner-tools strong { font-size: .89rem; }
 }
+
+.owner-preview-access{display:inline-flex;align-items:center;text-decoration:none}
+.owner-preview-tool p{margin-bottom:.65rem}

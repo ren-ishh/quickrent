@@ -229,9 +229,9 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
             if not app.config['MARKETPLACE_ENABLED']:
                 return render('home', shops=[], vehicles=[], marketplace_disabled=True, notice='The public marketplace is not enabled in this environment.'), 503
             if not session.get('shop_owner') or not session.get('access_token'):
-                if request.method == 'GET' and not session.get('customer'):
-                    session['shop_entry'] = True
-                return redirect(url_for('login'))
+                if request.method != 'GET':
+                    abort(401)
+                return redirect(url_for('shop_sign_in'))
             try:
                 client = user_database()
                 shop = try_owner_shop(client, session['shop_owner']['user_id'])
@@ -436,13 +436,26 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
                       payments=payments, paid_value=paid_value, reviews=reviews, fleet=fleet,
                       editor=editor, edit_vehicle=vehicle, editor_values=values, error=error), 400 if error else 200
 
-    @app.get('/shop/dashboard')
+    @app.get('/shop/sign-in')
+    def shop_sign_in():
+        if session.get('shop_owner') and session.get('access_token'):
+            return redirect(url_for('shop_dashboard'))
+        session['shop_entry'] = True
+        return redirect(url_for('login'))
+
     @load_owner
-    def shop_dashboard(client, shop):
+    def authenticated_shop_dashboard(client, shop):
         if not shop:
             return redirect(url_for('shop_settings'))
         editor = 'edit' if 'edit' in request.args else None
         return owner_workspace(client, shop, editor=editor)
+
+    @app.get('/shop/dashboard')
+    def shop_dashboard():
+        if not session.get('shop_owner') or not session.get('access_token'):
+            # Preview the layout only. No owner data, provider call, or write form.
+            return render_template('marketplace/owner_preview.html', preview=True)
+        return authenticated_shop_dashboard()
 
     @app.route('/shop/settings', methods=['GET','POST'])
     @load_owner

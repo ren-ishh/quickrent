@@ -150,7 +150,7 @@ class MarketplaceTests(unittest.TestCase):
             self.assertIn(b'Near City Scooter', self.client.get(registered['url']).data)
 
     def test_shop_button_scopes_existing_staff_owned_store(self):
-        entry = self.client.get('/shop/dashboard', follow_redirects=True)
+        entry = self.client.get('/shop/sign-in', follow_redirects=True)
         token = re.search(rb'name="form_token" value="([^"]+)"', entry.data)[1].decode()
         identity = MagicMock()
         identity.auth.sign_in_with_password.return_value = SimpleNamespace(
@@ -184,8 +184,9 @@ class MarketplaceTests(unittest.TestCase):
             response = self.client.post('/customer/login', data={'form_token':token,
                 'email':'rider@example.test', 'password':'test-only'})
             self.assertEqual(response.location, '/customer/dashboard')
-            self.assertEqual(self.client.get('/shop/dashboard', follow_redirects=True).request.path,
-                             '/customer/dashboard')
+            shop_preview = self.client.get('/shop/dashboard')
+            self.assertIn('Shop Owner · Preview'.encode(), shop_preview.data)
+            self.assertNotIn(b'BK-TEST', shop_preview.data)
             self.assertFalse(self.db.writes)
             with self.client.session_transaction() as sess:
                 self.assertNotIn('shop_owner', sess)
@@ -353,11 +354,43 @@ class MarketplaceTests(unittest.TestCase):
             self.assertEqual(posted.location, '/shop/dashboard#fleet')
             self.assertEqual(self.db.writes[0][2][0]['id'], 'near')
 
-    def test_customer_cannot_open_the_shop_workspace(self):
-        self.renter()
-        with patch.object(quickrent, 'user_database') as owner_db:
-            self.assertEqual(self.client.get('/shop/dashboard').location, '/login')
-            owner_db.assert_not_called()
+    def test_owner_preview_does_not_read_shop_data_and_writes_are_locked(self):
+        for signed_in_rider in (False, True):
+            if signed_in_rider:
+                self.renter()
+            with self.subTest(signed_in_rider=signed_in_rider), patch.object(
+                    quickrent, 'user_database') as owner_db:
+                preview = self.client.get('/shop/dashboard?edit=near')
+                self.assertEqual(preview.status_code, 200)
+                for text in (b'Your shop dashboard', b'Sign in to list a vehicle', b'Bookings', b'Payments', b'Reviews', b'Storefront'):
+                    self.assertIn(text, preview.data)
+                for text in (b'BK-TEST', b'Local Garage', b'customer_id', b'method="post"'):
+                    self.assertNotIn(text, preview.data)
+                self.assertEqual(preview.headers['Cache-Control'], 'no-store')
+                self.assertEqual(self.client.get('/shop/vehicles/new').location, '/shop/sign-in')
+                self.assertEqual(self.client.post('/shop/vehicles/new', data={'name':'Test'}).status_code, 401)
+                self.assertEqual(self.client.post('/shop/bookings/booking-id/status', data={'action':'accept'}).status_code, 401)
+                owner_db.assert_not_called()
+
+    def test_guest_can_browse_categories_and_details_before_booking_sign_in(self):
+        home = self.client.get('/customer/dashboard')
+        self.assertIn(b'href="/browse" class="hero-action"', home.data)
+        for kind in ('car', 'bike', 'scooter'):
+            q = self.client.get(f'/customer/vehicles?type={kind}')
+            self.assertEqual(q.location, f'/browse?type={kind}')
+        self.assertEqual(self.client.get('/customer/vehicles?type=https://example.com').location, '/browse')
+        with patch.object(quickrent, 'public_database', return_value=self.db):
+            card = self.client.get('/browse?type=scooter')
+            self.assertEqual(card.status_code, 200)
+            self.assertIn(b'href="/vehicle/near" aria-label="View details', card.data)
+            self.assertNotIn(b'Far City Car', card.data)
+            listing = self.client.get('/vehicle/near')
+            self.assertEqual(listing.status_code, 200)
+            self.assertIn(b'Sign in to book', listing.data)
+            self.assertIn(b'Clear pickup instructions.', listing.data)
+        self.assertEqual(self.client.get('/customer/vehicles?vehicle_id=near').location, '/customer/login')
+        with self.client.session_transaction() as sess:
+            self.assertEqual(sess['rider_destination'], ['customer_vehicles', 'near'])
 
     def test_owner_status_requires_explicit_confirmation(self):
         self.owner()

@@ -332,7 +332,7 @@
     <div class="hero-eyebrow">QuickRent · your ride, your way</div>
     <div class="hero-name">Ready for your next journey?</div>
     <div class="hero-sub">Explore your city with a ride that fits the way you travel.</div>
-    <a href="/customer/explore" class="hero-action">Explore rentals <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a href="{{ url_for('marketplace') if config.MARKETPLACE_ENABLED else url_for('explore') }}" class="hero-action">Explore rentals <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     <svg class="hero-illustration" viewBox="0 0 250 125" aria-hidden="true"><path d="M28 80h14l12-31c3-8 9-13 19-13h76c10 0 17 5 23 14l18 30h18c7 0 12 5 12 12v12h-20a18 18 0 0 0-36 0H91a18 18 0 0 0-36 0H33V91c0-7 2-11 8-11Z" fill="rgba(255,255,255,.12)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="m67 49-10 27h53V42H75c-4 0-6 2-8 7Zm53-7v34h66l-15-25c-4-6-8-9-16-9h-35Z" fill="rgba(255,255,255,.13)" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="73" cy="103" r="13" fill="#171717" stroke="currentColor" stroke-width="4"/><circle cx="183" cy="103" r="13" fill="#171717" stroke="currentColor" stroke-width="4"/></svg>
     <div class="hero-stats">
       <div class="hstat">
@@ -370,6 +370,12 @@
     <a href="/customer/vehicles?status=available" class="sec-link">View all</a>
   </div>
   <div class="cat-scroll">
+    {% if not customer %}
+    <a href="{{ url_for('customer_vehicles', type='car') }}" class="cat-card">
+      <span class="cc-icon cc-icon--regular"><svg viewBox="0 0 96 64" aria-hidden="true"><ellipse class="vehicle-shadow" cx="49" cy="51" rx="36" ry="4"/><path class="vehicle-body" d="m13 40 5-12q2-5 10-5h36q6 0 11 7l7 10 6 3v9H9v-7q0-3 4-5Z"/><path class="vehicle-window" d="m28 27-7 11h22V27H28Zm19 0v11h29l-7-10q-2-1-5-1H47Z"/><circle class="vehicle-wheel" cx="26" cy="49" r="7"/><circle class="vehicle-wheel" cx="70" cy="49" r="7"/></svg></span>
+      <span class="cc-name">Cars</span><span class="cc-sub">Find your next ride</span>
+    </a>
+    {% else %}
     <a href="/customer/vehicles?tier=premium" class="cat-card">
       <span class="cc-icon cc-icon--premium"><svg viewBox="0 0 96 64" aria-hidden="true"><ellipse class="vehicle-shadow" cx="49" cy="51" rx="36" ry="4"/><path class="vehicle-body" d="m11 40 5-12q2-5 8-5h39q7 0 12 7l8 10 7 3v8H8v-7q0-3 3-4Z"/><path class="vehicle-window" d="m27 27-7 11h23V27h-14Zm20 0v11h29l-8-10q-2-1-5-1H47Z"/><circle class="vehicle-wheel" cx="25" cy="49" r="7"/><circle class="vehicle-wheel" cx="70" cy="49" r="7"/></svg></span>
       <span class="cc-name">Premium</span>
@@ -390,6 +396,7 @@
       <span class="cc-name">Sedans</span>
       <span class="cc-sub">Smooth &amp; spacious</span>
     </a>
+    {% endif %}
     <a href="/customer/vehicles?type=bike" class="cat-card">
       <span class="cc-icon cc-icon--bike"><svg viewBox="0 0 96 64" aria-hidden="true"><ellipse class="vehicle-shadow" cx="48" cy="52" rx="31" ry="3.5"/><circle class="vehicle-wheel" cx="24" cy="43" r="10"/><circle class="vehicle-wheel" cx="72" cy="43" r="10"/><path class="vehicle-body" d="m24 43 12-19h16l20 19H48l-8-12-8 12h-8Zm27-18 7-9h11l7 12-7 4-7-8H57l7 18H49l-6-11 8-6Z"/><path d="M39 23h-8m39-7h8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span>
       <span class="cc-name">Bikes</span>

@@ -213,7 +213,7 @@ def login():
             return redirect(url_for('shop_dashboard'))
         if 'user' in session and not shop_entry:
             return redirect(url_for('dashboard'))
-        if 'customer' in session:
+        if 'customer' in session and not shop_entry:
             return redirect(url_for('customer_dashboard'))
 
     error, email, status = None, '', 200
@@ -248,6 +248,9 @@ def login():
                     account = {'user_id': user_id, 'shop_id': store['id'] if store else None}
                     session_key, destination = 'shop_owner', 'shop_dashboard'
                 elif row.get('role') == 'customer' and row.get('customer_id'):
+                    if shop_entry:
+                        return render_template('login.html', customer_entry=False, email=email,
+                            form_token=form_token, error='Use your Shop Owner account to manage a storefront.'), 403
                     customer_id = row['customer_id']
                     customer = lookup.table('customers').select('name, email').eq('id', customer_id).execute()
                     account = {'id': customer_id, 'user_id': user_id, **customer.data[0]} if customer.data else None
@@ -742,7 +745,16 @@ def customer_vehicles():
     if not session.get('customer'):
         if identifier(request.args.get('vehicle_id')):
             return require_sign_in('customer_login')
-        return redirect(url_for('explore'))
+        if not app.config['MARKETPLACE_ENABLED']:
+            return redirect(url_for('explore'))
+        kind = request.args.get('type')
+        if kind in {'car', 'bike', 'scooter'}:
+            return redirect(url_for('marketplace', type=kind))
+        if request.args.get('body_style') in {'motorcycle', 'scooter'}:
+            return redirect(url_for('marketplace', type='bike' if request.args['body_style'] == 'motorcycle' else 'scooter'))
+        if request.args.get('tier') in {'regular', 'premium'} or request.args.get('body_style') in {'suv', 'sedan', 'hatchback'}:
+            return redirect(url_for('marketplace', type='car'))
+        return redirect(url_for('marketplace'))
     def filter_for(name, allowed):
         selection = request.args.get(name, 'all')
         return selection if selection in allowed else 'all'
