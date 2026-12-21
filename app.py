@@ -1,6 +1,6 @@
 from flask import Flask, render_template, jsonify, request, redirect, url_for, session, flash, g
 from supabase import create_client
-from supabase.lib.client_options import ClientOptions
+from supabase.lib.client_options import SyncClientOptions
 from supabase_auth.errors import AuthApiError
 from werkzeug.local import LocalProxy
 from postgrest.exceptions import APIError
@@ -29,7 +29,7 @@ app.config.update(
 )
 
 def new_supabase(key=None):
-    return create_client(SUPABASE_URL, key or SUPABASE_KEY, options=ClientOptions(
+    return create_client(SUPABASE_URL, key or SUPABASE_KEY, options=SyncClientOptions(
         auto_refresh_token=False, persist_session=False, postgrest_client_timeout=15,
     ))
 

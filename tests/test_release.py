@@ -14,6 +14,17 @@ class DeploymentChecks(unittest.TestCase):
         settings.start()
         self.addCleanup(settings.stop)
 
+    def test_application_constructs_a_real_synchronous_provider_client(self):
+        import app
+        with patch.object(app, 'SUPABASE_URL', 'https://example.supabase.co'), patch.object(
+            app, 'SUPABASE_KEY', 'sb_publishable_test'
+        ), patch.dict(os.environ):
+            os.environ.pop('ALL_PROXY', None)
+            os.environ.pop('all_proxy', None)
+            client = app.new_supabase()
+        self.assertIsNotNone(client.auth)
+        self.assertIsNotNone(client.postgrest)
+
     @patch('release_checks.requests.get')
     def test_missing_or_misdirected_settings_do_not_send_a_key(self, get):
         for setting, value in [('SUPABASE_URL','https://example.org'), ('SUPABASE_KEY',''),
