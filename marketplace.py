@@ -9,6 +9,8 @@ import unicodedata
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from httpx import HTTPError
 from postgrest.exceptions import APIError
+from supabase_auth.errors import AuthApiError
+from registration import CONFIRMATION_NOTICE, signup_auth_feedback, valid_signup_email
 
 VEHICLE_TYPES = {'car', 'bike', 'scooter'}
 SHOP_FIELDS = 'id,name,slug,description,city,address,latitude,longitude,is_published,created_at'
@@ -204,7 +206,7 @@ def order_catalog(vehicles, mode):
                                        row['distance_km'] if row['distance_km'] is not None else 0, *name(row)))
 
 
-def register_marketplace(app, public_database, user_database, new_supabase, provision_owner):
+def register_marketplace(app, public_database, user_database, new_supabase, provision_owner, owner_registration_ready):
     def mk_token():
         return session.setdefault('marketplace_form_token', token_urlsafe(24))
 
@@ -375,25 +377,38 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
                 fields = shop_fields(values)
                 email = text_field(values, 'email', 254, True)
                 owner_name = text_field(values, 'name', 100, True)
-                if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email):
+                if not valid_signup_email(email):
                     raise ValueError('Enter a valid email address.')
                 password = form.get('password', '')
-                if len(password) < 8 or password != form.get('confirm'):
-                    raise ValueError('Use at least 8 characters and enter the same password twice.')
+                if not 8 <= len(password) <= 128 or password != form.get('confirm'):
+                    raise ValueError('Use 8 to 128 characters and enter the same password twice.')
+                if not owner_registration_ready():
+                    return render('register', values=values,
+                                  error='Shop registration is temporarily unavailable.'), 503
                 provider = new_supabase()
                 signup = provider.auth.sign_up({'email': email, 'password': password,
                                        'options': {'data': {'quickrent_storefront': fields, 'full_name': owner_name}}})
                 # A duplicate signup can return an obfuscated user with no identities.
                 # Storefront metadata supplies defaults only, never the account role.
-                if signup.user and signup.user.identities:
+                if not signup.user:
+                    raise RuntimeError('Auth provider returned no shop account.')
+                if signup.user.identities:
                     provision_owner(signup.user.id)
                 # Do not disclose whether an email was already registered.
-                flash('Check your inbox for a confirmation link, then sign in to finish setting up your shop.', 'success')
-                return redirect(url_for('login'))
+                flash(CONFIRMATION_NOTICE, 'success')
+                return redirect(url_for('shop_sign_in'))
             except ValueError as exc:
                 return render('register', values=values, error=str(exc)), 400
+            except AuthApiError as exc:
+                feedback, status = signup_auth_feedback(exc)
+                if status == 200:
+                    flash(feedback, 'success')
+                    return redirect(url_for('shop_sign_in'))
+                return render('register', values=values, error=feedback), status
             except Exception:
-                return unavailable('register', values=values)
+                app.logger.exception('Shop registration did not complete')
+                return render('register', values=values,
+                              error='Registration could not be confirmed. If you received a confirmation email but cannot sign in, contact QuickRent support.'), 503
         return render('register', values=values)
 
     def owner_workspace(client, shop, *, editor=None, vehicle=None, values=None, error=None):

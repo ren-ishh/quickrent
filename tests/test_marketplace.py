@@ -339,6 +339,7 @@ class MarketplaceTests(unittest.TestCase):
                 'latitude':'18.52','longitude':'73.85','password':' good test ','confirm':' good test '}
         client.auth.sign_up.return_value.user = SimpleNamespace(id='new-owner', identities=[object()])
         with patch.object(quickrent, 'new_supabase', return_value=client), patch.object(
+                quickrent, 'SUPABASE_SERVICE_ROLE_KEY', 'server-test'), patch.object(
                 quickrent, 'provision_shop_owner') as provision:
             response = self.client.post('/shop/register',data=data)
             provision.assert_called_once_with('new-owner')

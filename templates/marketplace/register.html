@@ -11,8 +11,8 @@
 <fieldset><legend>Your account</legend><div class="market-fields">
 <label>Full name <input name="name" autocomplete="name" maxlength="100" required value="{{ v.name or '' }}"></label>
 <label>Email <input name="email" type="email" autocomplete="email" maxlength="254" required value="{{ v.email or '' }}"></label>
-<label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-<label>Repeat password <input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label></div></fieldset>
+<label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+<label>Repeat password <input name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label></div></fieldset>
 <fieldset><legend>Public storefront</legend><div class="market-fields">
 <label>Shop name <input name="shop_name" autocomplete="organization" maxlength="100" required value="{{ v.shop_name or '' }}"></label>
 <label>City <input name="city" autocomplete="address-level2" maxlength="80" required value="{{ v.city or '' }}"></label>

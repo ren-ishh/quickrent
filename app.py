@@ -15,6 +15,7 @@ from sendgrid.helpers.mail import Mail
 import os, random, string
 import local_shops
 from release_checks import production_ready
+from registration import CONFIRMATION_NOTICE, signup_auth_feedback, valid_signup_email
 from datetime import datetime
 from werkzeug.utils import secure_filename
 
@@ -85,11 +86,14 @@ def provision_shop_owner(user_id):
     # Only called for a new Auth signup. An existing profile must never change role.
     if not SUPABASE_SERVICE_ROLE_KEY:
         raise RuntimeError('Shop registration needs the server-side data client.')
-    db.table('profiles').insert({'id': user_id, 'role': 'owner'}).execute()
+    result = db.table('profiles').insert({'id': user_id, 'role': 'owner'}).execute()
+    if not result.data:
+        raise RuntimeError('Owner profile write was not confirmed.')
 
 
 register_marketplace(app, lambda: public_database(), lambda: user_database(), lambda: new_supabase(),
-                     lambda user_id: provision_shop_owner(user_id))
+                     lambda user_id: provision_shop_owner(user_id),
+                     lambda: bool(SUPABASE_SERVICE_ROLE_KEY))
 
 @app.before_request
 def expire_login():
@@ -315,6 +319,8 @@ def customer_register():
 
         if not all([name, email, password, confirm]):
             error, status = 'Name, email and password are required.', 400
+        elif not valid_signup_email(email):
+            error, status = 'Enter a valid email address.', 400
         elif password != confirm:
             error, status = 'Passwords do not match.', 400
         elif not 8 <= len(password) <= 128:
@@ -324,11 +330,13 @@ def customer_register():
                 signup_client = new_supabase()
                 auth_response = signup_client.auth.sign_up({'email': email, 'password': password})
                 signed_up = auth_response.user
-                if not signed_up or getattr(signed_up, 'identities', None) == []:
-                    return render_template('customer/register.html', error=None, entered={}, form_token=form_token, success=
-                        'If this email is eligible for registration, check your inbox for the confirmation link.')
+                if not signed_up:
+                    raise RuntimeError('Auth provider returned no account.')
+                if not getattr(signed_up, 'identities', None):
+                    return render_template('customer/register.html', error=None, entered={}, form_token=form_token,
+                                           success=CONFIRMATION_NOTICE)
                 user_id = signed_up.id
-                writer = signup_client if auth_response.session and not SUPABASE_SERVICE_ROLE_KEY else db
+                writer = db
 
                 customer_res = writer.table('customers').insert({
                     'name': name, 'email': email, 'phone': phone, 'city': city,
@@ -336,19 +344,23 @@ def customer_register():
                 }).execute()
                 customer_id = customer_res.data[0]['id']
 
-                writer.table('profiles').insert({
+                profile_res = writer.table('profiles').insert({
                     'id': user_id, 'role': 'customer', 'customer_id': customer_id
                 }).execute()
+                if not profile_res.data:
+                    raise RuntimeError('Rider profile write was not confirmed.')
 
                 success = ('Account created. You can now sign in.' if auth_response.session else
                            'Check your email to confirm your account before signing in.')
-            except Exception as e:
-                error_msg = str(e)
-                if 'already registered' in error_msg or 'already exists' in error_msg:
-                    error = 'An account with this email already exists.'
+            except AuthApiError as exc:
+                feedback, status = signup_auth_feedback(exc)
+                if status == 200:
+                    success = feedback
                 else:
-                    app.logger.exception('Rider registration did not complete')
-                    error, status = 'Registration could not be completed. Please try again.', 503
+                    error = feedback
+            except Exception:
+                app.logger.exception('Rider registration did not complete')
+                error, status = 'Registration could not be confirmed. If you received a confirmation email but cannot sign in, contact QuickRent support.', 503
 
     return render_template('customer/register.html', error=error, success=success,
                            form_token=form_token, entered={} if success else entered), status

@@ -73,11 +73,12 @@
     background: rgba(255,255,255,0.03); pointer-events: none;
   }
   .hero-eyebrow { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.45); letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 5px; }
-  .hero-name { font-size: clamp(30px, 7vw, 42px); font-weight: 800; letter-spacing: -0.055em; line-height: 1.02; max-width: min(60%, 460px); position:relative; z-index:1; }
+  .hero-heading { position:relative; display:grid; grid-template-columns:minmax(0,1fr) clamp(76px,26vw,190px); align-items:center; gap:clamp(8px,2.5vw,20px); max-width:720px; }
+  .hero-name { margin:0; font-size: clamp(28px, 7vw, 42px); font-weight: 800; letter-spacing: -0.055em; line-height: 1.02; max-width:460px; overflow-wrap:anywhere; }
   .hero-sub { color: rgba(255,255,255,.64); font-size: 14px; line-height: 1.45; margin: 9px 0 17px; max-width: 290px; }
   .hero-action { min-height: 42px; display: inline-flex; align-items: center; gap: 9px; padding: 0 15px; border-radius: 999px; background: #fff; color: #111; text-decoration: none; font-size: 13px; font-weight: 750; }
   .hero-action svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .hero-illustration { position:absolute; width:clamp(130px, 30vw, 220px); height:auto; right:18px; top:24px; color:#fff; opacity:.78; filter:drop-shadow(0 14px 20px rgba(0,0,0,.35)); }
+  .hero-illustration { display:block; width:100%; height:auto; color:#fff; opacity:.78; filter:drop-shadow(0 14px 20px rgba(0,0,0,.35)); }
   .hero-stats { position:relative; margin-top:22px; }
   .hero-stats { display: flex; gap: 10px; }
   .hstat {
@@ -223,7 +224,6 @@
     main { max-width:1120px; margin:0 auto; }
     .hero { margin:18px; border-radius:28px; padding:38px 36px 24px; }
     .hero-stats { max-width:460px; }
-    .hero-illustration { right:8%; top:8px; width:230px; }
     .search-wrap,.map-section { padding-inline:20px; }
     .cat-scroll { padding-inline:20px; }
     .cat-card { width:155px; min-height:145px; padding:16px; }
@@ -236,9 +236,7 @@
     .topbar-actions { gap:5px; flex:0 0 auto; }
     .topbar-actions .icon-btn, .topbar-actions .account-btn { width:32px; height:32px; }
     .hero { padding-inline:16px; }
-    .hero-illustration { width:106px; right:10px; top:28px; opacity:.5; }
-    .hero-name,.hero-sub,.hero-action { position:relative; z-index:1; }
-    .hero-name { max-width:calc(100% - 112px); font-size:clamp(28px,8vw,34px); }
+    .hero-name { font-size:clamp(25px,7.6vw,32px); }
     .hero-sub { max-width:215px; }
     .hero-stats { gap:6px; }
     .hstat { padding:10px 8px; border-radius:11px; }
@@ -330,10 +328,12 @@
     <div class="hero-bg"></div>
     <div class="hero-bg2"></div>
     <div class="hero-eyebrow">QuickRent · your ride, your way</div>
-    <div class="hero-name">Ready for your next journey?</div>
+    <div class="hero-heading">
+      <h1 class="hero-name">Ready for your next journey?</h1>
+      <svg class="hero-illustration" viewBox="24 32 202 88" aria-hidden="true" focusable="false"><path d="M28 80h14l12-31c3-8 9-13 19-13h76c10 0 17 5 23 14l18 30h18c7 0 12 5 12 12v12h-20a18 18 0 0 0-36 0H91a18 18 0 0 0-36 0H33V91c0-7 2-11 8-11Z" fill="rgba(255,255,255,.12)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="m67 49-10 27h53V42H75c-4 0-6 2-8 7Zm53-7v34h66l-15-25c-4-6-8-9-16-9h-35Z" fill="rgba(255,255,255,.13)" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="73" cy="103" r="13" fill="#171717" stroke="currentColor" stroke-width="4"/><circle cx="183" cy="103" r="13" fill="#171717" stroke="currentColor" stroke-width="4"/></svg>
+    </div>
     <div class="hero-sub">Explore your city with a ride that fits the way you travel.</div>
     <a href="{{ url_for('marketplace') if config.MARKETPLACE_ENABLED else url_for('explore') }}" class="hero-action">Explore rentals <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-    <svg class="hero-illustration" viewBox="0 0 250 125" aria-hidden="true"><path d="M28 80h14l12-31c3-8 9-13 19-13h76c10 0 17 5 23 14l18 30h18c7 0 12 5 12 12v12h-20a18 18 0 0 0-36 0H91a18 18 0 0 0-36 0H33V91c0-7 2-11 8-11Z" fill="rgba(255,255,255,.12)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="m67 49-10 27h53V42H75c-4 0-6 2-8 7Zm53-7v34h66l-15-25c-4-6-8-9-16-9h-35Z" fill="rgba(255,255,255,.13)" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="73" cy="103" r="13" fill="#171717" stroke="currentColor" stroke-width="4"/><circle cx="183" cy="103" r="13" fill="#171717" stroke="currentColor" stroke-width="4"/></svg>
     <div class="hero-stats">
       <div class="hstat">
         <span class="hstat-val">{{ active_bookings|length }}</span>
