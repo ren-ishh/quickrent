@@ -7,6 +7,7 @@ from postgrest.exceptions import APIError
 from marketplace import complete_owner_setup, identifier, register_marketplace, published_shops
 from secrets import compare_digest, token_urlsafe
 from time import time
+from urllib.parse import urlsplit
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from config import SUPABASE_URL, SUPABASE_KEY, SUPABASE_SERVICE_ROLE_KEY, FLASK_SECRET_KEY, PRODUCTION, MARKETPLACE_ENABLED, SENDGRID_API_KEY, SENDGRID_FROM_EMAIL
 from functools import wraps
@@ -77,7 +78,36 @@ def marketplace_privacy(response):
         key in session for key in ('user', 'customer', 'shop_owner'))
     if private_path or signed_in_html:
         response.headers['Cache-Control'] = 'no-store'
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
+    response.headers.setdefault('Referrer-Policy', 'same-origin')
+    response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)')
     return response
+
+@app.before_request
+def protect_browser_writes():
+    # See the endpoint-specific form tokens as the primary check for login and
+    # storefront forms; this additionally rejects cross-origin browser writes.
+    if request.method in ('GET', 'HEAD', 'OPTIONS') and request.endpoint not in ('logout', 'customer_logout'):
+        return
+    site = request.headers.get('Sec-Fetch-Site')
+    origin = request.headers.get('Origin')
+    referrer = request.headers.get('Referer')
+    expected = ('https' if PRODUCTION else request.scheme, request.host.lower())
+    blocked = site in ('cross-site', 'same-site')
+    if not blocked and (origin or (not site and referrer)):
+        if origin == 'null' and site == 'same-origin':
+            return  # a same-origin form can deliberately suppress its referrer
+        try:
+            source = urlsplit(origin or referrer)
+            blocked = (source.scheme, source.netloc.lower()) != expected
+        except ValueError:
+            blocked = True
+    if blocked:
+        if request.path.startswith('/api/'):
+            return jsonify(success=False, error='Open QuickRent directly and try again.'), 403
+        return 'Open QuickRent directly and try again.', 403
 
 def provision_shop_owner(user_id):
     # Only called for a new Auth signup. An existing profile must never change role.
@@ -1231,15 +1261,27 @@ def submit_review():
 @app.route('/api/customer/profile/update', methods=['POST'])
 @customer_login_required
 def customer_update_profile_api():
+    data = request.get_json(silent=True)
+    limits = {'name': 100, 'phone': 32, 'city': 100}
+    updates = {}
+    if not isinstance(data, dict):
+        return jsonify(success=False, error='Enter your profile details.'), 400
+    for key, maximum in limits.items():
+        value = data.get(key, '')
+        if not isinstance(value, str) or len(value.strip()) > maximum:
+            return jsonify(success=False, error='Check the length of your profile details.'), 400
+        updates[key] = value.strip()
+    if not updates['name']:
+        return jsonify(success=False, error='Enter your name.'), 400
     try:
-        cid = session['customer']['id']
-        data = request.json
-        db.table('customers').update({'name': data['name'], 'phone': data.get('phone', ''), 'city': data.get('city', '')}).eq('id', cid).execute()
-        session['customer']['name'] = data['name']
-        session.modified = True
-        return jsonify({'success': True})
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+        result = db.table('customers').update(updates).eq('id', session['customer']['id']).execute()
+        if result.data:
+            session['customer']['name'] = updates['name']
+            session.modified = True
+            return jsonify(success=True)
+    except Exception:
+        app.logger.warning('Customer profile update could not complete')
+    return jsonify(success=False, error='Could not save your profile. Please try again.'), 503
 
 # RAZORPAY
 def owned_payment_booking(booking_id):
@@ -1301,7 +1343,12 @@ def verify_razorpay_payment():
         if not booking:
             return jsonify({'success': False, 'error': 'Booking not found.'}), 404
         amount = payable_amount(booking)
-        if not amount or booking['status'] in ('cancelled', 'completed'):
+        state = rider_booking_state(booking)
+        # Use the same approval rule as checkout. An already-paid, still-open
+        # booking can reconcile the same provider payment on a safe retry.
+        if not amount or (not state['can_pay'] and not (
+            state['paid'] and rider_booking_state(dict(booking, payment_status='pending'))['can_pay']
+        )):
             return jsonify({'success': False, 'error': 'This booking is not payable.'}), 409
         client, _ = razorpay_client()
         order_id, payment_id = data['razorpay_order_id'], data['razorpay_payment_id']

@@ -1,3 +1,4 @@
+{% from 'components/line_icons.html' import line_icon %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -13,7 +14,8 @@
   .wordmark .logo-mark{width:42px;height:42px;border-radius:11px}
   .wordmark .logo-mark svg{width:34px;height:34px}
   nav{display:grid;gap:.65rem;width:min(82vw,270px)}
-  nav a{display:grid;place-items:center;min-height:48px;padding:0 .75rem;text-align:center;text-decoration:none;border:1px solid #2b2b2b;border-radius:10px;background:#2b2b2b;color:#fff;font-weight:650}
+  nav a{display:flex;align-items:center;justify-content:center;gap:.55rem;min-height:48px;padding:0 .75rem;text-align:center;text-decoration:none;border:1px solid #2b2b2b;border-radius:10px;background:#2b2b2b;color:#fff;font-weight:650}
+  nav a svg{width:19px;height:19px;flex:none}
   nav a:hover{background:#444}
   nav a:focus-visible{outline:3px solid var(--text-muted);outline-offset:2px}
 </style>
@@ -25,8 +27,8 @@
     <h1><span class="qr-wordmark">QuickRent</span></h1>
   </div>
   <nav aria-label="QuickRent areas">
-    <a href="{{ url_for('customer_dashboard') }}">Customer</a>
-    <a href="{{ url_for('shop_dashboard') }}">Shop Owner</a>
+    <a href="{{ url_for('customer_dashboard') }}">{{ line_icon('profile') }} Customer</a>
+    <a href="{{ url_for('shop_dashboard') }}">{{ line_icon('store') }} Shop Owner</a>
   </nav>
 </main>
 </body>

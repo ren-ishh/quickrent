@@ -45,3 +45,19 @@ rehearsal use a private local snapshot, migrate the copy with the original
 files and run the assertions. Restore the snapshot into a separate local
 database and compare it with the baseline. Never target live data with
 the fixtures or the restore rehearsal.
+
+## Saved-vehicle privacy
+
+Run these three files in a fresh disposable database, in order:
+`quickrent_private_saved_vehicles_fixture.sql`,
+`../migrations/20261221090600_quickrent_private_saved_vehicles.sql`, and
+`quickrent_private_saved_vehicles_assertions.sql`. The fixture seeds a
+saved vehicle and legacy grants. The assertions check that guests and
+direct signed-in API clients cannot read or write private wishlists, that
+the server can still save and remove vehicles, and that public listings
+and verified reviews retain their existing access.
+
+Production: apply only the new access-control migration through the
+existing Supabase project after checking the current grants. Vercel does
+not apply database migrations. Do not run the fixtures against production
+or replay the earlier marketplace cutover migrations.

@@ -136,7 +136,7 @@ class MarketplaceTests(unittest.TestCase):
 
     def test_home_keeps_two_roles_and_public_explore(self):
         home = self.client.get('/')
-        self.assertIn(b'href="/shop/dashboard">Shop Owner', home.data)
+        self.assertRegex(home.data, rb'(?s)href="/shop/dashboard"[^>]*>.*?Shop Owner</a>')
         self.assertNotIn(b'Admin Panel', home.data)
         self.assertEqual(self.client.get('/customer/explore').status_code, 200)
         self.assertEqual(self.client.get('/vehicles').location, '/login')

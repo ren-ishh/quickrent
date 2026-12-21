@@ -1,3 +1,4 @@
+{% from 'components/line_icons.html' import line_icon %}
 <style>
 /* ═══ BOTTOM NAV ═══ */
 .bottom-nav {
@@ -65,35 +66,26 @@ html.dark .bnav-item:active { background:rgba(255,255,255,.12); }
 
 <nav class="bottom-nav" aria-label="Customer navigation">
   <a href="/customer/dashboard"
-     class="bnav-item {% if current_page == 'home' %}active{% endif %}">
-    <svg viewBox="0 0 24 24">
-      <path d="M3 12L12 3l9 9"/>
-      <path d="M9 21V12h6v9"/>
-    </svg>
+     class="bnav-item {% if current_page == 'home' %}active{% endif %}"{% if current_page == 'home' %} aria-current="page"{% endif %}>
+    {{ line_icon('home') }}
     <span class="bnav-label">Home</span>
   </a>
 
   <a href="/customer/explore"
      class="bnav-item {% if current_page == 'vehicles' %}active{% endif %}"{% if current_page == 'vehicles' %} aria-current="page"{% endif %}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m15 9-2 4-4 2 2-4z"/></svg>
+    {{ line_icon('explore') }}
     <span class="bnav-label">Explore</span>
   </a>
 
   <a href="/customer/bookings"
-     class="bnav-item {% if current_page == 'bookings' %}active{% endif %}">
-    <svg viewBox="0 0 24 24">
-      <rect x="3" y="4" width="18" height="18" rx="2"/>
-      <path d="M16 2v4M8 2v4M3 10h18"/>
-    </svg>
+     class="bnav-item {% if current_page == 'bookings' %}active{% endif %}"{% if current_page == 'bookings' %} aria-current="page"{% endif %}>
+    {{ line_icon('bookings') }}
     <span class="bnav-label">Bookings</span>
   </a>
 
   <a href="/customer/profile"
-     class="bnav-item {% if current_page == 'profile' %}active{% endif %}">
-    <svg viewBox="0 0 24 24">
-      <circle cx="12" cy="8" r="4"/>
-      <path d="M4 20c0-4 3.582-7 8-7s8 3 8 7"/>
-    </svg>
+     class="bnav-item {% if current_page == 'profile' %}active{% endif %}"{% if current_page == 'profile' %} aria-current="page"{% endif %}>
+    {{ line_icon('profile') }}
     <span class="bnav-label">Profile</span>
   </a>
 

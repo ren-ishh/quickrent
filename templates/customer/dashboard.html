@@ -1,3 +1,4 @@
+{% from 'components/line_icons.html' import line_icon %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -289,7 +290,7 @@
   </a>
   <div class="topbar-actions">
     <a href="/customer/bookings" class="icon-btn" title="My bookings" aria-label="My bookings">
-      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      {{ line_icon('bookings') }}
     </a>
     <button type="button" class="account-btn" id="accountToggle" title="Your account" aria-label="Open account menu" aria-controls="accountDrawer" aria-expanded="false">
       {{ (customer.name or 'U')[0]|upper if customer else 'U' }}
@@ -313,8 +314,8 @@
     <div class="account-email">{{ customer.email if customer and customer.email else '' }}</div>
   </div>
   <nav class="account-links" aria-label="Account links">
-    <a class="account-link" href="/customer/profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Profile &amp; settings</a>
-    <a class="account-link" href="/customer/bookings"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4m8-4v4M3 10h18"/></svg>My bookings</a>
+    <a class="account-link" href="/customer/profile">{{ line_icon('profile') }}Profile &amp; settings</a>
+    <a class="account-link" href="/customer/bookings">{{ line_icon('bookings') }}My bookings</a>
     <a class="account-link" href="/customer/wishlist"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg>Saved vehicles</a>
   </nav>
   <a class="account-signout" href="{{ '/customer/logout' if customer else '/customer/login' }}">{{ 'Sign out' if customer else 'Sign in' }}</a>

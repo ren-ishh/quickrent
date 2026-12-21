@@ -1159,25 +1159,41 @@ async function loadNearbyShops(point) {
   const controller = new AbortController();
   shopLookupTimer = setTimeout(() => controller.abort(), 10000);
   const approximate = {lat: Number(point.lat.toFixed(2)), lng: Number(point.lng.toFixed(2))};
-  const query = `[out:json][timeout:8];(node(around:15000,${approximate.lat},${approximate.lng})[amenity=car_rental];way(around:15000,${approximate.lat},${approximate.lng})[amenity=car_rental];node(around:15000,${approximate.lat},${approximate.lng})[shop~"car|motorcycle|scooter"];way(around:15000,${approximate.lat},${approximate.lng})[shop~"car|motorcycle|scooter"];);out center tags;`;
+  const query = `[out:json][timeout:8];nwr["amenity"~"^(car|motorcycle|scooter)_rental$"](around:15000,${approximate.lat},${approximate.lng});out center tags;`;
   try {
     const response = await fetch('https://overpass-api.de/api/interpreter', { method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'}, body:'data='+encodeURIComponent(query), signal:controller.signal });
     if (!response.ok) throw new Error('Search unavailable');
     const data = await response.json();
     const shops = (data.elements || []).map(item => {
       const lat = item.lat ?? item.center?.lat, lng = item.lon ?? item.center?.lon;
-      return { name:item.tags?.name, type:item.tags?.amenity === 'car_rental' ? 'Vehicle rental' : 'Rental shop', lat, lng, distance:greatCircleKm(point,{lat,lng}) };
-    }).filter(item => item.name && Number.isFinite(item.lat) && Number.isFinite(item.lng)).sort((a,b)=>a.distance-b.distance).slice(0,8);
+      const type = ({car_rental:'Car rental',motorcycle_rental:'Motorbike rental',scooter_rental:'Scooter rental'})[item.tags?.amenity];
+      return { name:item.tags?.name, type, lat, lng, distance:greatCircleKm(point,{lat,lng}) };
+    }).filter(item => item.name && typeof item.type === 'string' && Number.isFinite(item.lat) && Number.isFinite(item.lng)).sort((a,b)=>a.distance-b.distance).slice(0,8);
     if (!shops.length) { box.textContent = 'No mapped rental shops found within 15 km. You can still choose any pickup point on the map.'; return; }
     box.className = 'shop-list';
-    box.innerHTML = shops.map((shop,i) => `<article class="shop-card"><div><strong>${escapeHTML(shop.name)}</strong><small>${shop.type} · ${shop.distance.toFixed(1)} km away</small></div><button class="shop-select" type="button" onclick="selectNearbyShop(${i})">Use pickup</button></article>`).join('');
+    box.replaceChildren(...shops.map((shop,i) => {
+      const card = document.createElement('article');
+      card.className = 'shop-card';
+      const details = document.createElement('div');
+      const name = document.createElement('strong');
+      name.textContent = shop.name;
+      const distance = document.createElement('small');
+      distance.textContent = shop.type + ' · ' + shop.distance.toFixed(1) + ' km away';
+      details.append(name, distance);
+      const button = document.createElement('button');
+      button.className = 'shop-select';
+      button.type = 'button';
+      button.textContent = 'Use pickup';
+      button.addEventListener('click', () => selectNearbyShop(i));
+      card.append(details, button);
+      return card;
+    }));
     window.nearbyShopChoices = shops;
   } catch {
     box.textContent = 'Nearby shop search is unavailable right now. Choose a pickup point on the map to continue.';
   } finally { clearTimeout(shopLookupTimer); }
 }
 
-function escapeHTML(value) { const el=document.createElement('span'); el.textContent=value; return el.innerHTML; }
 function selectNearbyShop(index) {
   const shop = window.nearbyShopChoices?.[index];
   if (!shop) return;
