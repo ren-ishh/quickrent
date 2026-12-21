@@ -155,7 +155,7 @@ class MarketplaceTests(unittest.TestCase):
         with patch.object(quickrent, 'public_database', return_value=self.db), patch(
             'local_shops.resolve_area', return_value=((18.51,73.85),'Station')):
             data = self.client.get('/api/customer/nearby-shops?area=Station').json
-            self.assertEqual(data['items'][0]['distance_km'], 1.1)
+            self.assertAlmostEqual(data['items'][0]['distance_km'], 1.112,places=3)
             self.assertEqual(data['items'][0]['name'], 'Local Garage')
             self.db.data['shop_profiles'] = []
             self.assertEqual(self.client.get('/api/customer/nearby-shops?area=Station').json['items'], [])

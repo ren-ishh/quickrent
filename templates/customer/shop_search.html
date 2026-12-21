@@ -7,12 +7,25 @@
       </svg>Use my location
     </button>
   </div>
+  <div class="shop-query">
   <form id="shopSearch" role="search"{% if config.get('MARKETPLACE_ENABLED') %} data-marketplace{% endif %}>
     <input id="shopAreaQuery" type="search" minlength="2" maxlength="140" required
-           placeholder="City, area or landmark" aria-label="City, area or landmark">
+           role="combobox" aria-controls="areaOptions" aria-expanded="false" aria-autocomplete="list" autocomplete="off"
+           enterkeyhint="search" placeholder="Area or rental shop" aria-label="Search by area, landmark or rental shop">
     <button id="searchShopArea">Search</button>
   </form>
+    <div id="areaOptions" role="listbox" aria-label="Suggested areas" hidden></div>
+  </div>
   <div class="shop-suggestions" aria-label="Popular searches">
+  </div>
+  <div id="shopFilters" hidden>
+    <div class="rental-types" aria-label="Vehicle type">
+      <button type="button" data-kind="" aria-pressed="true">All</button>
+      <button type="button" data-kind="car">Cars</button>
+      <button type="button" data-kind="bike">Bikes</button>
+      <button type="button" data-kind="scooter">Scooters</button>
+    </div>
+    <button id="toggleMap" type="button" aria-controls="minimap" aria-expanded="true">Hide map</button>
   </div>
   <div class="discover-grid">
     <div class="map-wrap">
@@ -23,10 +36,17 @@
     <div class="discovery-results">
       <div class="result-heading">
         <p role="status" id="shopStatus">Enter an area or use your location to find rental shops.</p>
-        <button type="button" id="allShops" hidden>Clear</button>
+        <div class="result-actions">
+          <button type="button" id="allShops" hidden>Clear</button>
+          <a id="mapSearchLink" target="_blank" rel="noopener noreferrer" hidden>Google Maps<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
+        </div>
       </div>
       <div class="discover-actions">
-        <a id="mapSearchLink" target="_blank" rel="noopener noreferrer" hidden>Search Google Maps</a>
+        <select id="shopOrder" aria-label="Sort rental shops" hidden>
+          <option value="nearest">Nearest first</option>
+          <option value="rating">Highest rated</option>
+        </select>
+        <button id="openShops" type="button" aria-pressed="false" hidden>Open now</button>
         <button type="button" id="shopRetry" hidden>Try again</button>
       </div>
       <p id="shopNotice" role="status" hidden></p>
