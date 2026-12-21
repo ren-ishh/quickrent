@@ -36,6 +36,13 @@ class LocalShopsTest(unittest.TestCase):
             hints = self.get(area='Lawgate', suggest='1').json
             self.assertIn('Phagwara', hints['items'][0]['label'])
 
+    def test_nearby_places_take_priority_over_regional_fallback(self):
+        shop = dict(name='Nearby', lat=31.2528, lng=75.6957, source='google')
+        with patch.object(shops, 'nearby', return_value=[shop]):
+            result = self.get(area='Lawgate interior places').json
+            self.assertEqual([item['name'] for item in result['items']], ['Nearby'])
+            self.assertLess(result['items'][0]['distance_km'], 0.1)
+
     def test_geo_coordinates_and_manual_near_me(self):
         with patch.object(shops, 'nearby', return_value=[]), patch.object(shops, 'resolve_area') as geocoder:
             prompt = self.get(area='bike rentals near me')
@@ -107,7 +114,9 @@ class LocalShopsTest(unittest.TestCase):
             self.assertEqual(row['phone'], '+918765432100')
             google.side_effect = shops.requests.Timeout()
             osm.return_value = []
-            self.assertEqual(self.get(lat=10, lng=20).status_code, 200)
+            fallback = self.get(lat=10, lng=20)
+            self.assertEqual(fallback.status_code, 200)
+            self.assertTrue(fallback.json['remote_filters'])
             osm.assert_called_once()
 
     def test_area_and_device_search_named_shops_only(self):

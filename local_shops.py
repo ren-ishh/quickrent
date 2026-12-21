@@ -543,7 +543,8 @@ def search(published=None):
     if origin:
         origin = tuple(round(value, 4) for value in origin)
     local = nearby(origin, label if area else '', kind) if origin or area else []
-    extra = regional_shops(origin) if origin else []
+    has_places = any(row.get('source') == 'google' for row in local or [])
+    extra = regional_shops(origin) if origin and not has_places else []
     items = merge_shops(registered, [*(local or []), *extra], origin)
     # For a typed query, keep an explicit business or address match above nearby alternatives.
     # GPS and map searches always retain distance order.
@@ -567,6 +568,7 @@ def search(published=None):
         label=label,
         notice=notice,
         kind=kind,
+        remote_filters=bool((origin or area) and os.getenv('GOOGLE_MAPS_API_KEY', '').strip()),
         center=dict(lat=origin[0], lng=origin[1]) if origin else None,
         radius_km=RADIUS_KM if origin else None,
     )

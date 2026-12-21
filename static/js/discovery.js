@@ -160,7 +160,7 @@
     results.replaceChildren();
     pins?.clearLayers();
     retry.hidden = searchMap.hidden = more.hidden = credit.hidden = notice.hidden = true;
-    order.hidden = open.hidden = filters.hidden = true;
+    toggleMap.hidden = order.hidden = open.hidden = filters.hidden = true;
     status.textContent = message;
     status.parentElement.setAttribute('aria-busy', 'true');
   }
@@ -256,8 +256,9 @@
   open.onclick = () => { openOnly=!openOnly; display(); };
   filters.querySelectorAll('[data-kind]').forEach(button => {
     button.onclick = () => {
+      if (category === button.dataset.kind) return;
       category = button.dataset.kind;
-      if (latest.items.some(s=>s.source==='google')) search({...previous,kind:category});
+      if (latest.remote_filters) search({...previous,kind:category});
       else display();
     };
   });
