@@ -909,10 +909,30 @@ def customer_profile():
 @customer_login_required
 def customer_wishlist():
     cid = session['customer']['id']
-    wishlist = db.table('wishlists').select('*, vehicles(id,name,type,daily_rate,fuel,year,status)').eq('customer_id', cid).execute()
-    all_vehicles = db.table('vehicles').select('*').eq('status', 'available').execute()
-    wishlisted_ids = [w['vehicle_id'] for w in (wishlist.data or [])]
-    return render_template('customer/wishlist.html', wishlist=wishlist.data or [], all_vehicles=all_vehicles.data or [], wishlisted_ids=wishlisted_ids, current_page='vehicles')
+    context = dict(wishlist=[], all_vehicles=[], wishlisted_ids=[], current_page='vehicles',
+                   show_local_saves=app.config['MARKETPLACE_ENABLED'])
+    try:
+        saved = db.table('wishlists').select('*, vehicles(id,name,type,daily_rate,fuel,year,status,shop_id)').eq(
+            'customer_id', cid).execute().data or []
+        if app.config['MARKETPLACE_ENABLED']:
+            catalog = public_database()
+            managed_ids = [row['vehicle_id'] for row in saved if row.get('vehicles') and row['vehicles'].get('shop_id')]
+            visible = {str(row['id']) for row in (catalog.table('marketplace_vehicles').select('id').in_(
+                'id', managed_ids).execute().data or [])} if managed_ids else set()
+            for row in saved:
+                listing = row.get('vehicles')
+                if listing and listing.get('shop_id') and str(row['vehicle_id']) not in visible:
+                    row['vehicles'] = None
+            context['all_vehicles'] = catalog.table('marketplace_vehicles').select('id,name,daily_rate').eq(
+                'status', 'available').order('name').limit(40).execute().data or []
+        context['wishlist'] = saved
+        context['wishlisted_ids'] = [row['vehicle_id'] for row in saved]
+        return render_template('customer/wishlist.html', **context)
+    except Exception:
+        app.logger.exception('Could not load account saves')
+        return render_template('customer/wishlist.html', **context, wishlist_error=
+                               'Account saves are temporarily unavailable. You can still view saves from this device.'), 503
+
 
 @app.route('/customer/reviews')
 @customer_login_required
@@ -1148,13 +1168,31 @@ def extend_booking(booking_id):
 @customer_login_required
 def toggle_wishlist():
     cid = session['customer']['id']
-    vehicle_id = request.json.get('vehicle_id')
-    existing = db.table('wishlists').select('id').eq('customer_id', cid).eq('vehicle_id', vehicle_id).execute()
-    if existing.data:
-        db.table('wishlists').delete().eq('id', existing.data[0]['id']).execute()
-        return jsonify({'success': True, 'action': 'removed'})
-    db.table('wishlists').insert({'customer_id': cid, 'vehicle_id': vehicle_id}).execute()
-    return jsonify({'success': True, 'action': 'added'})
+    data = request.get_json(silent=True)
+    vehicle_id = data.get('vehicle_id') if isinstance(data, dict) else None
+    if not identifier(vehicle_id):
+        return jsonify({'success': False, 'error': 'Choose a valid vehicle.'}), 400
+    try:
+        existing = db.table('wishlists').select('id').eq('customer_id', cid).eq('vehicle_id', vehicle_id).execute()
+        if existing.data:
+            removed = db.table('wishlists').delete().eq('id', existing.data[0]['id']).eq('customer_id', cid).execute()
+            if removed.data:
+                return jsonify({'success': True, 'action': 'removed'})
+        else:
+            if app.config['MARKETPLACE_ENABLED']:
+                listing = public_database().table('marketplace_vehicles').select('id').eq('id', vehicle_id).limit(1).execute()
+                if not listing.data:
+                    legacy = db.table('vehicles').select('id').eq('id', vehicle_id).is_(
+                        'shop_id', 'null').eq('status', 'available').limit(1).execute()
+                    if not legacy.data:
+                        return jsonify({'success': False, 'error': 'That listing is no longer available to save.'}), 404
+            saved = db.table('wishlists').insert({'customer_id': cid, 'vehicle_id': vehicle_id}).execute()
+            if saved.data:
+                return jsonify({'success': True, 'action': 'added'})
+    except Exception:
+        app.logger.exception('Could not update saved vehicles')
+    return jsonify({'success': False, 'error': 'Could not confirm the change. Refresh your saved vehicles before trying again.'}), 503
+
 
 @app.route('/api/customer/review/submit', methods=['POST'])
 @customer_login_required

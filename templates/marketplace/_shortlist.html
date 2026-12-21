@@ -27,9 +27,9 @@
 </div>
 {%- endmacro %}
 
-{% macro shortlist_panel() -%}
-<details class="market-card" data-shortlist-panel hidden>
-  <summary><strong>Saved vehicles</strong> (<span data-shortlist-count>0</span>)</summary>
+{% macro shortlist_panel(title='Saved vehicles', expanded=false) -%}
+<details class="market-card" data-shortlist-panel{% if expanded %} open{% endif %} hidden>
+  <summary><strong>{{ title }}</strong> (<span data-shortlist-count>0</span>)</summary>
   <p class="market-muted" data-shortlist-intro>Saved in this browser, not synced to an account.</p>
   <p class="market-muted" data-shortlist-empty>Nothing saved yet. Use Save on a vehicle to find it here later.</p>
   <ul data-shortlist-list></ul>

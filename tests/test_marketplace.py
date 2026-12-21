@@ -28,6 +28,10 @@ class Query:
         self.filters.append(lambda row: str(row.get(key)) == str(value))
         return self
 
+    def is_(self, key, value):
+        self.filters.append(lambda row: value == 'null' and row.get(key) is None)
+        return self
+
     def in_(self, key, values):
         self.filters.append(lambda row: str(row.get(key)) in {str(v) for v in values})
         return self
@@ -205,6 +209,81 @@ class MarketplaceTests(unittest.TestCase):
                 'email':'user@example.test', 'password':'test-only'})
             self.assertEqual(response.status_code, 403)
             self.assertFalse(self.db.writes)
+
+    def test_maximum_price_uses_the_integer_api_contract(self):
+        original = Query.lte
+        def require_integer(query, key, ceiling):
+            self.assertIs(type(ceiling), int)
+            self.assertEqual(ceiling, 699)
+            return original(query, key, ceiling)
+        with patch.object(quickrent, 'public_database', return_value=self.db), patch.object(
+            Query, 'lte', require_integer):
+            page = self.client.get('/browse?max_rate=699.90')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b'Near City Scooter', page.data)
+        self.assertNotIn(b'Far City Car', page.data)
+
+    def test_unconfirmed_vehicle_and_shop_writes_dont_show_success(self):
+        self.owner()
+        original = Query.execute
+        def decline_write(query):
+            if query.action:
+                return SimpleNamespace(data=[])
+            return original(query)
+        with patch.object(quickrent, 'user_database', return_value=self.db), patch.object(
+            Query, 'execute', decline_write):
+            vehicle = self.client.post('/shop/vehicles/near/edit', data={
+                'workspace':'1', 'form_token':'valid-form-token', 'name':'Near City Scooter',
+                'type':'scooter', 'daily_rate':'300', 'status':'available',
+            })
+            shop = self.client.post('/shop/settings', data={
+                'workspace':'1', 'form_token':'valid-form-token', 'shop_name':'Local Garage',
+                'city':'Pune', 'address':'Public Shop Street', 'latitude':'18.52', 'longitude':'73.85',
+            })
+        self.assertEqual(vehicle.status_code, 400)
+        self.assertIn(b'could not confirm the vehicle was saved', vehicle.data)
+        self.assertEqual(shop.status_code, 400)
+        self.assertIn(b'could not confirm the storefront was saved', shop.data)
+        with self.client.session_transaction() as sess:
+            self.assertFalse(sess.get('_flashes'))
+
+    def test_provider_timeouts_offer_listing_retry_without_a_fake_not_found(self):
+        with patch.object(quickrent, 'public_database', side_effect=ReadTimeout('synthetic timeout')), self.assertLogs(
+            quickrent.app.logger, 'ERROR'):
+            for path, noun in (('/shops/local-garage', b'shop'), ('/vehicle/near', b'vehicle')):
+                page = self.client.get(path)
+                self.assertEqual(page.status_code, 503)
+                self.assertIn(b'This ' + noun + b' could not be loaded', page.data)
+                self.assertIn(b'Try again', page.data)
+                self.assertNotIn(b'synthetic timeout', page.data)
+
+    def test_saved_page_separates_device_saves_and_keeps_unpublished_details_hidden(self):
+        self.renter()
+        public = self.db.data['vehicles'][0]
+        hidden = self.db.data['vehicles'][1]
+        self.db.data['wishlists'] = [
+            {'id':'one','customer_id':'rider-id','vehicle_id':public['id'],'vehicles':public},
+            {'id':'two','customer_id':'rider-id','vehicle_id':hidden['id'],'vehicles':hidden},
+        ]
+        with patch.object(quickrent, 'db', self.db), patch.object(quickrent, 'public_database', return_value=self.db):
+            page = self.client.get('/customer/wishlist')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b'Saved on this device', page.data)
+        self.assertIn(b'Saved to your account', page.data)
+        self.assertIn(b'Near City Scooter', page.data)
+        self.assertIn(b'Listing no longer available', page.data)
+        self.assertNotIn(b'Other Fleet', page.data)
+
+    def test_account_save_validation_and_listing_availability(self):
+        self.renter()
+        unavailable_db = MagicMock()
+        with patch.object(quickrent, 'db', unavailable_db):
+            self.assertEqual(self.client.post('/api/customer/wishlist/toggle', json={}).status_code, 400)
+            unavailable_db.table.assert_not_called()
+        with patch.object(quickrent, 'db', self.db), patch.object(quickrent, 'public_database', return_value=self.db):
+            missing = self.client.post('/api/customer/wishlist/toggle', json={'vehicle_id':'not-listed'})
+        self.assertEqual(missing.status_code, 404)
+        self.assertFalse(self.db.writes)
 
     def test_marketplace_sorts_nearby_and_uses_verified_aggregate(self):
         with patch.object(quickrent, 'public_database', return_value=self.db):

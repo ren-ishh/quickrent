@@ -1,0 +1,12 @@
+{% extends 'marketplace/base.html' %}
+{% block title %}Listing temporarily unavailable · QuickRent{% endblock %}
+{% block content %}
+<section class="market-section market-card">
+  <h1>This {{ kind }} could not be loaded</h1>
+  <p>Try again in a moment. You can also go back to the catalog and check other listings.</p>
+  <div class="market-actions">
+    <a class="market-button" href="{{ request.path }}">Try again</a>
+    <a class="market-button market-secondary" href="{{ url_for('marketplace') }}">Back to the catalog</a>
+  </div>
+</section>
+{% endblock %}

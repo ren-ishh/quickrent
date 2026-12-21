@@ -1,3 +1,4 @@
+{% from 'marketplace/_shortlist.html' import shortlist_panel %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,6 +8,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
   <script>(function(){const t=localStorage.getItem('qr-theme')||'light';document.documentElement.classList.add(t);})();</script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/marketplace.css') }}">
+  <script src="{{ url_for('static', filename='js/shortlist.js') }}" defer></script>
 </head>
 <body style="background:var(--bg-page);color:var(--text-main);min-height:100dvh;">
 <header class="sticky top-0 z-20 flex items-center justify-between px-4 h-14" style="background:var(--bg-surface);border-bottom:1px solid var(--border);">
@@ -14,24 +17,24 @@
   <button onclick="toggleTheme()" id="themeToggle" class="w-8 h-8 rounded-xl flex items-center justify-center" style="background:var(--bg-page);color:var(--text-muted);" aria-label="Toggle theme">◐</button>
 </header>
 <main class="customer-page max-w-lg mx-auto px-4 py-5 pb-24">
-  <p class="text-sm mb-4" style="color:var(--text-muted);">Vehicles you save will be easy to find here.</p>
+  {% if show_local_saves %}<section aria-label="Saves on this device" class="market mb-5" style="min-height:0">{{ shortlist_panel('Saved on this device', true) }}</section>{% endif %}
+  <h2 class="font-bold text-base mb-3">Saved to your account</h2>
+  {% if wishlist_error %}<p class="market-error" role="alert">{{ wishlist_error }}</p>{% endif %}
   <div id="wishlist-message" class="hidden c-status mb-4" role="status"></div>
   {% if wishlist %}
   <div class="flex flex-col gap-3">
     {% for item in wishlist %}
-    {% if item.vehicles %}
     <article class="c-card flex items-center justify-between gap-3 p-4" style="background:var(--bg-surface);border:1px solid var(--border);">
       <div class="min-w-0">
-        <span class="vehicle-type-mark vehicle-type-mark--large">{{ (item.vehicles.type or 'vehicle')|upper }}</span>
+        {% if item.vehicles %}<span class="vehicle-type-mark vehicle-type-mark--large">{{ (item.vehicles.type or 'vehicle')|upper }}</span>
         <h2 class="font-bold text-sm mt-2 truncate" style="color:var(--text-main);">{{ item.vehicles.name }}</h2>
-        <p class="text-xs mt-1" style="color:var(--text-muted);">₹{{ "{:,}".format(item.vehicles.daily_rate|int) }} / day{% if item.vehicles.year %} · {{ item.vehicles.year }}{% endif %}</p>
+        <p class="text-xs mt-1" style="color:var(--text-muted);">₹{{ "{:,}".format(item.vehicles.daily_rate|int) }} / day{% if item.vehicles.year %} · {{ item.vehicles.year }}{% endif %}</p>{% if item.vehicles.shop_id %}<a class="text-sm" href="{{ url_for('public_vehicle', vehicle_id=item.vehicle_id) }}">View listing</a>{% endif %}{% else %}<p class="font-semibold text-sm">Listing no longer available</p>{% endif %}
       </div>
       <button type="button" class="auth-submit auth-submit--inline" data-wishlist-toggle data-vehicle-id="{{ item.vehicle_id }}">Remove</button>
     </article>
-    {% endif %}
     {% endfor %}
   </div>
-  {% else %}
+  {% elif not wishlist_error %}
   <section class="c-card p-8 text-center" style="background:var(--bg-surface);border:1px solid var(--border);">
     <p class="vehicle-type-mark vehicle-type-mark--empty mb-4">SAVED</p>
     <h2 class="font-bold text-base mb-1" style="color:var(--text-main);">No saved vehicles yet</h2>

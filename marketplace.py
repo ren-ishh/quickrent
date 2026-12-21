@@ -1,5 +1,5 @@
 """Public catalog and owner workspace. Provider state stays server-side."""
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_DOWN
 from math import asin, cos, isfinite, radians, sin, sqrt
 from secrets import compare_digest, token_urlsafe
 from functools import wraps
@@ -183,7 +183,7 @@ def budget_filter(raw):
     try:
         amount = Decimal(raw)
         if amount.is_finite() and Decimal('1') <= amount <= Decimal('1000000'):
-            return amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+            return amount.quantize(Decimal('0.01'), rounding=ROUND_DOWN)
     except InvalidOperation:
         pass
     return None
@@ -281,7 +281,9 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
                 if kind != 'all':
                     q = q.eq('type', kind)
                 if budget is not None:
-                    q = q.lte('daily_rate', str(budget))
+                    # Supabase stores daily_rate as an integer. Floor fractional
+                    # limits without admitting prices above the chosen maximum.
+                    q = q.lte('daily_rate', int(budget))
                 if sort in ('price_low', 'price_high'):
                     q = q.order('daily_rate', desc=sort == 'price_high')
                 vehicles = q.order('name').limit(250).execute().data or []
@@ -333,9 +335,9 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
                 review['vehicle_name'] = names.get(str(review['vehicle_id']))
                 review['created_at'] = review['verified_at']
             return render('shop', shop=shop, vehicles=vehicles, reviews=reviews)
-        except APIError:
+        except (APIError, HTTPError):
             app.logger.exception('Could not load public storefront')
-            abort(503)
+            return render_template('marketplace/listing_unavailable.html', kind='shop'), 503
 
     @app.get('/vehicle/<vehicle_id>')
     def public_vehicle(vehicle_id):
@@ -353,9 +355,9 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
             reviews = db.table('verified_rental_reviews').select('rating,comment,verified_at').eq(
                 'vehicle_id', vehicle_id).order('verified_at', desc=True).limit(100).execute().data or []
             return render('vehicle', vehicle=vehicle, shop=shop, reviews=reviews)
-        except APIError:
+        except (APIError, HTTPError):
             app.logger.exception('Could not load public vehicle listing')
-            abort(503)
+            return render_template('marketplace/listing_unavailable.html', kind='vehicle'), 503
 
     @app.route('/shop/register', methods=['GET', 'POST'])
     def shop_register():
@@ -468,11 +470,14 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
                 data = shop_fields(values)
                 data['is_published'] = form.get('is_published') in {'on','1','true'}
                 if shop:
-                    client.table('shop_profiles').update(data).eq('id', shop['id']).eq(
+                    saved = client.table('shop_profiles').update(data).eq('id', shop['id']).eq(
                         'owner_id', session['shop_owner']['user_id']).execute()
                 else:
                     owner = session['shop_owner']['user_id']
-                    client.table('shop_profiles').insert(dict(data, owner_id=owner, slug=shop_slug(data['name'], owner))).execute()
+                    saved = client.table('shop_profiles').insert(
+                        dict(data, owner_id=owner, slug=shop_slug(data['name'], owner))).execute()
+                if not saved.data:
+                    raise ValueError('We could not confirm the storefront was saved. Reload before trying again.')
                 flash('Storefront saved.', 'success')
                 return redirect(url_for('shop_dashboard', _anchor='storefront'))
             except ValueError as exc:
@@ -497,9 +502,11 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
                 elif data['status'] == 'rented':
                     raise ValueError('Rental status is determined by incoming bookings.')
                 if existing:
-                    client.table('vehicles').update(data).eq('id', existing['id']).eq('shop_id', shop['id']).execute()
+                    saved = client.table('vehicles').update(data).eq('id', existing['id']).eq('shop_id', shop['id']).execute()
                 else:
-                    client.table('vehicles').insert(dict(data, shop_id=shop['id'])).execute()
+                    saved = client.table('vehicles').insert(dict(data, shop_id=shop['id'])).execute()
+                if not saved.data:
+                    raise ValueError('We could not confirm the vehicle was saved. Reload before trying again.')
                 flash('Vehicle listing saved.', 'success')
                 return redirect(url_for('shop_dashboard', _anchor='fleet'))
             except ValueError as exc:
