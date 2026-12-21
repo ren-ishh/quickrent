@@ -30,6 +30,7 @@
   <div class="market-card-meta"><span class="market-badge">{{ b.status|default('pending')|title }}</span><span>{{ b.booking_ref or '' }}</span></div>
   <h3>{{ b.vehicle_name or 'Vehicle rental' }}</h3>
   <p>{{ b.start_date }} → {{ b.end_date }}</p>
+  {% if b.payment_status %}<p>Payment · {{ b.payment_status|title }}{% if b.total_amount is not none %} · ₹{{ '{:,.2f}'.format(b.total_amount|float) }}{% endif %}</p>{% endif %}
   {% if b.pickup_location %}<p><strong>Pickup:</strong> {{ b.pickup_location }}</p>{% endif %}
   {% if b.dropoff_location %}<p><strong>Drop-off:</strong> {{ b.dropoff_location }}</p>{% endif %}
   {% if actions %}<form class="market-actions" method="post" action="{{ url_for('shop_booking_status', booking_id=b.id) }}">
@@ -70,7 +71,8 @@
   <nav class="owner-tools" aria-label="Shop workspace sections">
   {% for key, title, note in [
       ('fleet','Vehicles','List and edit your fleet'),
-      ('bookings','Bookings','Requests and rental history'),
+      ('bookings','Bookings','Review incoming requests'),
+      ('history','Rental history','Check past rentals'),
       ('payments','Payments','Check recent payment status'),
       ('reviews','Reviews','Read verified rider feedback'),
       ('storefront','Storefront','Edit your public shop details')] %}
@@ -82,10 +84,10 @@
   <h2 id="bookings-title">Bookings and rentals</h2><p class="market-muted">Shows the latest 150 bookings by pickup date.</p>
   {% if active %}<div class="market-grid">{% for b in active %}{{ booking_card(b, true) }}{% endfor %}</div>
   {% else %}<p class="market-empty">No pending or active rentals.</p>{% endif %}
-  {% if history %}
-  <details class="market-section market-owner-disclosure"><summary>Rental history ({{ history|length }})</summary>
-    <div class="market-grid">{% for b in history %}{{ booking_card(b) }}{% endfor %}</div>
-  </details>{% endif %}
+  <details id="history" class="market-section market-owner-disclosure"><summary>Rental history ({{ history|length }})</summary>
+    {% if history %}<div class="market-grid">{% for b in history %}{{ booking_card(b) }}{% endfor %}</div>
+    {% else %}<p class="market-empty">No past rentals yet.</p>{% endif %}
+  </details>
 </section>
 <section id="fleet" aria-labelledby="fleet-title" class="market-section">
   <h2 id="fleet-title">Vehicles</h2>
@@ -113,7 +115,7 @@
   {% else %}<p class="market-empty">Your fleet is empty. List your first vehicle to start accepting bookings.</p>{% endif %}
 </section>
 <section id="payments" aria-labelledby="payments-title" class="market-section">
-  <h2 id="payments-title">Payment status</h2><p class="market-muted">Payment status and booking amounts are read-only. This is not a settlement or refund screen.</p>
+  <h2 id="payments-title">Payment status</h2><p class="market-muted">Payment status and booking amounts are read-only.</p>
   <p class="owner-payment-total"><strong>₹{{ '{:,.2f}'.format(paid_value) }}</strong> in recent paid bookings</p>
   {% if payments %}
     <ul class="market-grid market-owner-payment-list">{% for b in payments %}

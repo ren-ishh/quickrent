@@ -282,6 +282,7 @@ class QuickRentFlows(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         user_db.return_value.table.return_value.insert.assert_called_once()
         self.assertEqual(user_db.return_value.table.return_value.insert.call_args.args[0]['vehicle_id'], 'rented-vehicle')
+        self.assertIsNone(user_db.return_value.table.return_value.insert.call_args.args[0]['comment'])
         reviews.insert.assert_not_called()
 
 

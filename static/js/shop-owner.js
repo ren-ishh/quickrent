@@ -5,6 +5,7 @@
     '#fleet': 'fleet',
     '#vehicle-editor': 'fleet',
     '#bookings': 'bookings',
+    '#history': 'bookings',
     '#storefront': 'storefront',
     '#payments': 'storefront',
     '#reviews': 'storefront'
@@ -16,6 +17,15 @@
       else link.removeAttribute('aria-current');
     });
   }
-  window.addEventListener('hashchange', highlight);
+  const historyPanel = document.getElementById('history');
+  function showHistory() {
+    if (historyPanel) historyPanel.open = true;
+  }
+  document.querySelector('a[href="#history"]')?.addEventListener('click', showHistory);
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#history') showHistory();
+    highlight();
+  });
+  if (location.hash === '#history') showHistory();
   highlight();
 })();

@@ -36,18 +36,19 @@ CREATE TABLE public.bookings (
 CREATE TABLE public.reviews (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), booking_id uuid REFERENCES public.bookings(id) ON DELETE SET NULL,
  customer_id uuid NOT NULL REFERENCES public.customers(id), vehicle_id uuid NOT NULL REFERENCES public.vehicles(id),
- shop_id uuid NOT NULL REFERENCES public.shops(id) ON DELETE CASCADE, rating integer NOT NULL, comment text,
+ shop_id uuid NOT NULL REFERENCES public.shops(id) ON DELETE CASCADE, rating integer NOT NULL, comment text CHECK (char_length(trim(comment)) >= 3),
  is_hidden boolean NOT NULL DEFAULT false, UNIQUE (vehicle_id,customer_id)
 );
 CREATE TABLE public.payments (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), booking_id uuid REFERENCES public.bookings(id),
  customer_id uuid REFERENCES public.customers(id), amount integer NOT NULL
 );
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+CREATE VIEW public.public_profiles AS SELECT id FROM public.profiles;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
 CREATE POLICY legacy_bookings_select ON public.bookings FOR SELECT USING (true);
 CREATE POLICY legacy_vehicle_select ON public.vehicles FOR SELECT USING (true);
 ALTER TABLE public.shops ENABLE ROW LEVEL SECURITY;
-CREATE POLICY legacy_shop_select ON public.shops FOR SELECT USING (true);
+CREATE POLICY shops_public_read ON public.shops FOR SELECT USING (true);
 
 INSERT INTO auth.users VALUES
  ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002'),('30000000-0000-0000-0000-000000000003');

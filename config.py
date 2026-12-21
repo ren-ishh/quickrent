@@ -19,3 +19,8 @@ ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'admin@quickrent.in')
 SENDGRID_API_KEY   = os.getenv("SENDGRID_API_KEY")
 SENDGRID_FROM_EMAIL = os.getenv("SENDGRID_FROM_EMAIL")
 MARKETPLACE_ENABLED = os.environ.get('QUICKRENT_MARKETPLACE_ENABLED', '0' if PRODUCTION else '1') == '1'
+
+if PRODUCTION and MARKETPLACE_ENABLED and (
+    not (SUPABASE_SERVICE_ROLE_KEY or '').strip() or SUPABASE_SERVICE_ROLE_KEY == SUPABASE_KEY
+):
+    raise RuntimeError('Configure a distinct server-only Supabase key before enabling the marketplace.')

@@ -1,5 +1,5 @@
 INSERT INTO auth.users VALUES ('10000000-0000-0000-0000-000000000001'), ('20000000-0000-0000-0000-000000000002'), ('30000000-0000-0000-0000-000000000003');
-INSERT INTO public.profiles VALUES ('10000000-0000-0000-0000-000000000001','owner-rider','customer'), ('20000000-0000-0000-0000-000000000002','rider','customer'), ('30000000-0000-0000-0000-000000000003','other','customer');
+INSERT INTO public.profiles VALUES ('10000000-0000-0000-0000-000000000001','owner-rider','owner'), ('20000000-0000-0000-0000-000000000002','rider','customer'), ('30000000-0000-0000-0000-000000000003','other','customer');
 SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 INSERT INTO public.shop_profiles(owner_id,slug,name,city,address,latitude,longitude,is_published)

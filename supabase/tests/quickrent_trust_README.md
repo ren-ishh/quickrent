@@ -27,3 +27,21 @@ identifiers, pre-existing foreign keys and whole-rupee amounts. It seeds
 shops and bookings **before** migration. Verify the same controls with the
 actual Supabase schema and provider behavior on isolated staging before
 any production rollout.
+
+## Verified fleet and rollback
+
+For a third run in a fresh local cluster, load both
+`quickrent_existing_shops_fixture.sql` and `quickrent_verified_fleet_fixture.sql`,
+then the migrations in filename order, then
+`quickrent_verified_fleet_assertions.sql`. This checks the existing staff-owned
+verified fleet alongside a private second shop.
+
+For each fixture take a baseline of table columns, grants, RLS, policies
+and rows. Create a savepoint before the migration statements inside one
+transaction. Omit the migration files' outer transaction statements for
+this check. Run the assertions, roll back to the savepoint, compare with
+the baseline, reapply and repeat. Finish with ROLLBACK. For a committed
+rehearsal use a private local snapshot, migrate the copy with the original
+files and run the assertions. Restore the snapshot into a separate local
+database and compare it with the baseline. Never target live data with
+the fixtures or the restore rehearsal.

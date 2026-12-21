@@ -104,6 +104,20 @@ def distance_km(a, b):
     return 6371 * 2 * asin(sqrt(min(1, h)))
 
 
+def published_shops(client):
+    # The public projection omits owner identities and unpublished storefronts.
+    shops = []
+    while True:
+        page = (client.table('marketplace_shops').select('id,name,slug,city,address,latitude,longitude')
+                .eq('is_published', True).order('id').range(len(shops), len(shops) + 499).execute().data or [])
+        for shop in page:
+            shops.append(dict(name=shop['name'], city=shop['city'], address=shop['address'],
+                              lat=shop['latitude'], lng=shop['longitude'], source='quickrent',
+                              url=url_for('public_shop', slug=shop['slug'])))
+        if len(page) < 500:
+            return shops
+
+
 def first(query):
     rows = query.limit(1).execute().data or []
     return rows[0] if rows else None
@@ -190,7 +204,7 @@ def order_catalog(vehicles, mode):
                                        row['distance_km'] if row['distance_km'] is not None else 0, *name(row)))
 
 
-def register_marketplace(app, public_database, user_database, new_supabase):
+def register_marketplace(app, public_database, user_database, new_supabase, provision_owner):
     def mk_token():
         return session.setdefault('marketplace_form_token', token_urlsafe(24))
 
@@ -215,6 +229,8 @@ def register_marketplace(app, public_database, user_database, new_supabase):
             if not app.config['MARKETPLACE_ENABLED']:
                 return render('home', shops=[], vehicles=[], marketplace_disabled=True, notice='The public marketplace is not enabled in this environment.'), 503
             if not session.get('shop_owner') or not session.get('access_token'):
+                if request.method == 'GET' and not session.get('customer'):
+                    session['shop_entry'] = True
                 return redirect(url_for('login'))
             try:
                 client = user_database()
@@ -363,8 +379,12 @@ def register_marketplace(app, public_database, user_database, new_supabase):
                 if len(password) < 8 or password != form.get('confirm'):
                     raise ValueError('Use at least 8 characters and enter the same password twice.')
                 provider = new_supabase()
-                provider.auth.sign_up({'email': email, 'password': password,
+                signup = provider.auth.sign_up({'email': email, 'password': password,
                                        'options': {'data': {'quickrent_storefront': fields, 'full_name': owner_name}}})
+                # A duplicate signup can return an obfuscated user with no identities.
+                # Storefront metadata supplies defaults only, never the account role.
+                if signup.user and signup.user.identities:
+                    provision_owner(signup.user.id)
                 # Do not disclose whether an email was already registered.
                 flash('Check your inbox for a confirmation link, then sign in to finish setting up your shop.', 'success')
                 return redirect(url_for('login'))
@@ -394,7 +414,7 @@ def register_marketplace(app, public_database, user_database, new_supabase):
                 abort(404)
 
         try:
-            reviews = client.table('verified_rental_reviews').select(
+            reviews = client.table('shop_verified_reviews').select(
                 'vehicle_id,rating,comment,verified_at'
             ).eq('shop_id', shop['id']).order('verified_at', desc=True).limit(5).execute().data or []
         except (APIError, HTTPError):

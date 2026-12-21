@@ -9,6 +9,7 @@ DO $$ BEGIN
  IF has_table_privilege(current_user, 'public.customers', 'SELECT')
  OR has_table_privilege(current_user, 'public.payments', 'SELECT')
  OR has_table_privilege(current_user, 'public.vehicles', 'UPDATE')
+ OR has_table_privilege(current_user, 'public.public_profiles', 'UPDATE')
   THEN RAISE EXCEPTION 'private table grants remain'; END IF;
 END $$;
 RESET ROLE;
@@ -58,5 +59,38 @@ DO $$ BEGIN
  IF NOT EXISTS (SELECT 1 FROM public.verified_rental_reviews WHERE rating=5 AND comment='Good service')
  OR NOT EXISTS (SELECT id FROM public.marketplace_shops WHERE slug='legacy-shop')
   THEN RAISE EXCEPTION 'public projection did not publish verified data'; END IF;
+END $$;
+RESET ROLE;
+
+-- Direct API requests must enforce the same limits as the Flask workspace.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','30000000-0000-0000-0000-000000000003',false);
+DO $$ BEGIN
+ IF EXISTS (SELECT id FROM public.shop_profiles)
+ OR public.shop_set_booking_status('60000000-0000-0000-0000-000000000006', 'active')
+ THEN RAISE EXCEPTION 'rider granted shop access'; END IF;
+ BEGIN
+   INSERT INTO public.shop_profiles(owner_id,slug,name,city,address,latitude,longitude)
+   VALUES (auth.uid(),'rider-test','Rider','Pune','Station',18.5,73.8);
+   RAISE EXCEPTION 'rider created an owner profile';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
+DO $$ BEGIN
+ IF EXISTS (SELECT id FROM public.shop_profiles)
+ OR EXISTS (SELECT 1 FROM public.shop_verified_reviews)
+ OR EXISTS (SELECT 1 FROM public.bookings)
+ THEN RAISE EXCEPTION 'publishing a shop exposed its workspace to another owner'; END IF;
+END $$;
+SELECT set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000002',false);
+UPDATE public.shop_profiles SET is_published=false WHERE slug='legacy-shop';
+DO $$ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM public.shop_verified_reviews WHERE rating=5)
+ OR EXISTS (SELECT 1 FROM public.verified_rental_reviews)
+ OR has_table_privilege(current_user,'public.shop_verified_reviews','UPDATE')
+ OR has_table_privilege(current_user,'public.reviews','TRUNCATE')
+ THEN RAISE EXCEPTION 'private review visibility or permissions incorrect'; END IF;
+ UPDATE public.reviews SET rating=1;
+ IF FOUND THEN RAISE EXCEPTION 'owner altered feedback'; END IF;
 END $$;
 RESET ROLE;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>QuickRent · {{ "Rider sign-in" if customer_entry else "Shop and staff sign-in" }}</title>
+  <title>QuickRent · {{ "Rider sign-in" if customer_entry else "Shop Owner sign-in" }}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
   {% include 'components/pwa_head.html' %}
@@ -18,13 +18,13 @@
 {% include 'components/brand_icon.html' %}
       </a>
         <h1>QuickRent</h1>
-        <p>{{ 'Sign in to view your bookings' if customer_entry else 'Sign in to your QuickRent account' }}</p>
+        <p>{{ 'Sign in to view your bookings' if customer_entry else 'Sign in to manage your rental shop' }}</p>
       </div>
 
       <section class="auth-card" aria-label="Sign-in form">
         <nav class="qr-role-nav" aria-label="Sign-in options">
           <a href="{{ url_for('customer_login') }}" {% if customer_entry %}aria-current="page"{% endif %}>Riders</a>
-          <a href="{{ url_for('login') }}" {% if not customer_entry %}aria-current="page"{% endif %}>Shops &amp; staff</a>
+          <a href="{{ url_for('login') }}" {% if not customer_entry %}aria-current="page"{% endif %}>Shop Owner</a>
         </nav>
 
         {% for category, message in get_flashed_messages(with_categories=true) %}

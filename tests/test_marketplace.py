@@ -39,6 +39,10 @@ class Query:
     def order(self, *args, **kwargs):
         return self
 
+    def range(self, start, end):
+        self.cap = end + 1
+        return self
+
     def limit(self, cap):
         self.cap = cap
         return self
@@ -96,6 +100,8 @@ class DemoDB:
         }
 
     def table(self, table):
+        if table == 'shop_verified_reviews':
+            table = 'verified_rental_reviews'
         return Query(self, 'shop_profiles' if table == 'marketplace_shops' else table)
 
 
@@ -130,6 +136,74 @@ class MarketplaceTests(unittest.TestCase):
         self.assertNotIn(b'Admin Panel', home.data)
         self.assertEqual(self.client.get('/customer/explore').status_code, 200)
         self.assertEqual(self.client.get('/vehicles').location, '/login')
+
+    def test_explore_links_only_published_shop_to_rider_flow(self):
+        external = dict(name='Other Rentals', address='Station', lat=18.521, lng=73.85,
+                        source='openstreetmap', kind='Car rental')
+        with patch.object(quickrent, 'public_database', return_value=self.db), patch.object(
+                quickrent.local_shops, 'nearby', return_value=[external]):
+            page = self.client.post('/api/customer/nearby-shops', data={'lat':'18.52','lng':'73.85'})
+            registered, other = page.json['items']
+            self.assertEqual(registered['url'], '/shops/local-garage')
+            self.assertNotIn('owner_id', registered)
+            self.assertNotIn('url', other)
+            self.assertIn(b'Near City Scooter', self.client.get(registered['url']).data)
+
+    def test_shop_button_scopes_existing_staff_owned_store(self):
+        entry = self.client.get('/shop/dashboard', follow_redirects=True)
+        token = re.search(rb'name="form_token" value="([^"]+)"', entry.data)[1].decode()
+        identity = MagicMock()
+        identity.auth.sign_in_with_password.return_value = SimpleNamespace(
+            user=SimpleNamespace(id='owner-a', user_metadata={}),
+            session=SimpleNamespace(access_token='shop-jwt', expires_at=int(time.time()) + 300))
+        self.db.data['profiles'] = [{'id':'owner-a', 'role':'admin'}]
+        identity.table.side_effect = self.db.table
+        with patch.object(quickrent, 'new_supabase', return_value=identity), patch.object(
+                quickrent, 'SUPABASE_SERVICE_ROLE_KEY', 'server-test'), patch.object(
+                quickrent, 'db', self.db), patch.object(quickrent, 'user_database', return_value=self.db):
+            page = self.client.post('/login', data={'form_token':token, 'email':'shop@example.test',
+                                    'password':'test-only'}, follow_redirects=True)
+            self.assertIn(b'BK-TEST', page.data)
+            self.assertNotIn(b'Private Shop', page.data)
+            self.assertEqual(self.client.get('/dashboard').location, '/login')
+            self.assertEqual(self.client.post('/api/customers/add', json={}).status_code, 401)
+            with self.client.session_transaction() as sess:
+                self.assertEqual(sess['shop_owner']['shop_id'], 'shop-a')
+                self.assertNotIn('user', sess)
+
+    def test_rider_login_ignores_owner_metadata_with_server_lookup(self):
+        token = re.search(rb'name="form_token" value="([^"]+)"', self.client.get('/customer/login').data)[1].decode()
+        identity = MagicMock()
+        identity.auth.sign_in_with_password.return_value = SimpleNamespace(
+            user=SimpleNamespace(id='person', user_metadata={'quickrent_storefront':{}, 'role':'owner'}),
+            session=SimpleNamespace(access_token='rider-jwt', expires_at=int(time.time()) + 300))
+        self.db.data['profiles'] = [{'id':'person','role':'customer','customer_id':'rider-id'}]
+        self.db.data['customers'] = [{'id':'rider-id','name':'Rider','email':'rider@example.test'}]
+        with patch.object(quickrent, 'new_supabase', return_value=identity), patch.object(
+                quickrent, 'SUPABASE_SERVICE_ROLE_KEY', 'server-test'), patch.object(quickrent, 'db', self.db):
+            response = self.client.post('/customer/login', data={'form_token':token,
+                'email':'rider@example.test', 'password':'test-only'})
+            self.assertEqual(response.location, '/customer/dashboard')
+            self.assertEqual(self.client.get('/shop/dashboard', follow_redirects=True).request.path,
+                             '/customer/dashboard')
+            self.assertFalse(self.db.writes)
+            with self.client.session_transaction() as sess:
+                self.assertNotIn('shop_owner', sess)
+                self.assertNotIn('user', sess)
+                self.assertEqual(sess['customer']['id'], 'rider-id')
+
+    def test_missing_profile_never_grants_owner_access_from_metadata(self):
+        token = re.search(rb'name="form_token" value="([^"]+)"', self.client.get('/login').data)[1].decode()
+        identity = MagicMock()
+        identity.auth.sign_in_with_password.return_value = SimpleNamespace(
+            user=SimpleNamespace(id='person', user_metadata={'quickrent_storefront':{}}),
+            session=SimpleNamespace(access_token='test-jwt', expires_at=int(time.time()) + 300))
+        with patch.object(quickrent, 'new_supabase', return_value=identity), patch.object(
+                quickrent, 'SUPABASE_SERVICE_ROLE_KEY', 'server-test'), patch.object(quickrent, 'db', self.db):
+            response = self.client.post('/login', data={'form_token':token,
+                'email':'user@example.test', 'password':'test-only'})
+            self.assertEqual(response.status_code, 403)
+            self.assertFalse(self.db.writes)
 
     def test_marketplace_sorts_nearby_and_uses_verified_aggregate(self):
         with patch.object(quickrent, 'public_database', return_value=self.db):
@@ -183,8 +257,15 @@ class MarketplaceTests(unittest.TestCase):
         data = {'form_token':token, 'name':'Owner Name', 'email':'owner@example.test',
                 'shop_name':'Local Garage','city':'Pune','address':'Public Shop Street',
                 'latitude':'18.52','longitude':'73.85','password':' good test ','confirm':' good test '}
-        with patch.object(quickrent, 'new_supabase', return_value=client):
+        client.auth.sign_up.return_value.user = SimpleNamespace(id='new-owner', identities=[object()])
+        with patch.object(quickrent, 'new_supabase', return_value=client), patch.object(
+                quickrent, 'provision_shop_owner') as provision:
             response = self.client.post('/shop/register',data=data)
+            provision.assert_called_once_with('new-owner')
+            provision.reset_mock()
+            client.auth.sign_up.return_value.user = SimpleNamespace(id='hidden', identities=[])
+            self.client.post('/shop/register', data=data)
+            provision.assert_not_called()
         self.assertEqual(response.status_code,302)
         sent = client.auth.sign_up.call_args.args[0]
         self.assertEqual(sent['password'],' good test ')
@@ -241,7 +322,7 @@ class MarketplaceTests(unittest.TestCase):
         with patch.object(quickrent, 'user_database', return_value=self.db):
             page = self.client.get('/shop/dashboard')
         self.assertEqual(page.status_code, 200)
-        for fragment in ('overview', 'bookings', 'fleet', 'payments', 'reviews', 'storefront'):
+        for fragment in ('overview', 'bookings', 'history', 'fleet', 'payments', 'reviews', 'storefront'):
             self.assertIn(f'href="#{fragment}"'.encode(), page.data)
             self.assertIn(f'id="{fragment}"'.encode(), page.data)
         for value in ('BK-OWN-PAID', '125.50', 'Clear pickup instructions.', 'Edit storefront'):

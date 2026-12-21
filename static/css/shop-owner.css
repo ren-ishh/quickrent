@@ -5,7 +5,9 @@
 }
 .owner-workspace .owner-topbar { position: sticky; inset-block-start: 0; z-index: 20; padding-top: env(safe-area-inset-top, 0px); }
 .owner-workspace .market-skip { z-index: 80; }
-.owner-workspace [id] { scroll-margin-top: calc(78px + env(safe-area-inset-top, 0px)); }
+html:has(.owner-workspace) {
+  scroll-padding-block: calc(72px + env(safe-area-inset-top, 0px)) calc(92px + env(safe-area-inset-bottom, 0px));
+}
 .owner-workspace .owner-topbar form { margin: 0; }
 .owner-signout {
   min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border,#e5e5e5);
@@ -25,7 +27,7 @@
 .owner-stats div { display: flex; flex-direction: column-reverse; border-radius: 14px; background: #ffffff12; border: 1px solid #ffffff22; padding: .5rem .6rem; }
 .owner-stats dt { color: #d3d3d3; font-weight: 650; font-size: .72rem; }
 .owner-stats dd { margin: 0; font-size: clamp(1.15rem,5vw,1.65rem); font-weight: 800; }
-.owner-tools { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .65rem; margin-top: .65rem; }
+.owner-tools { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .65rem; margin-top: .65rem; }
 .owner-tools a { display: flex; align-items: center; gap: .55rem; padding: .65rem; text-decoration: none; min-height: 66px; }
 .owner-tools a:hover { border-color: currentColor; }
 .owner-tools strong, .owner-tools small { display: block; line-height: 1.2; overflow-wrap: anywhere; }
@@ -43,7 +45,11 @@
 .owner-dock a[aria-current], .owner-dock a:hover { background: #0001; color: #111; }
 html.dark .owner-dock { background: rgba(25,25,25,.96); color: #c9c9c9; border-color: #fff3; }
 html.dark .owner-dock a[aria-current], html.dark .owner-dock a:hover { background: #fff2; color: #fff; }
-@media (max-width: 480px) {
+@media (max-width: 760px) {
   .owner-tools { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .owner-tools a { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 480px) {
+  .owner-tools a { flex-direction: column; align-items: flex-start; gap: .3rem; min-height: 76px; }
+  .owner-tools small { display: none; }
+  .owner-tools strong { font-size: .89rem; }
 }

@@ -4,7 +4,7 @@ from supabase.lib.client_options import ClientOptions
 from supabase_auth.errors import AuthApiError
 from werkzeug.local import LocalProxy
 from postgrest.exceptions import APIError
-from marketplace import complete_owner_setup, identifier, register_marketplace
+from marketplace import complete_owner_setup, identifier, register_marketplace, published_shops
 from secrets import compare_digest, token_urlsafe
 from time import time
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -73,7 +73,15 @@ def marketplace_privacy(response):
         response.headers['Cache-Control'] = 'no-store'
     return response
 
-register_marketplace(app, lambda: public_database(), lambda: user_database(), lambda: new_supabase())
+def provision_shop_owner(user_id):
+    # Only called for a new Auth signup. An existing profile must never change role.
+    if not SUPABASE_SERVICE_ROLE_KEY:
+        raise RuntimeError('Shop registration needs the server-side data client.')
+    db.table('profiles').insert({'id': user_id, 'role': 'owner'}).execute()
+
+
+register_marketplace(app, lambda: public_database(), lambda: user_database(), lambda: new_supabase(),
+                     lambda user_id: provision_shop_owner(user_id))
 
 @app.before_request
 def expire_login():
@@ -191,10 +199,11 @@ def send_booking_confirmation(customer_email, customer_name, booking_ref, vehicl
 @app.route('/customer/login', methods=['GET', 'POST'], endpoint='customer_login')
 def login():
     customer_entry = request.endpoint == 'customer_login'
+    shop_entry = not customer_entry and session.get('shop_entry', False)
     if request.method == 'GET':
         if 'shop_owner' in session:
             return redirect(url_for('shop_dashboard'))
-        if 'user' in session:
+        if 'user' in session and not shop_entry:
             return redirect(url_for('dashboard'))
         if 'customer' in session:
             return redirect(url_for('customer_dashboard'))
@@ -219,16 +228,14 @@ def login():
                 lookup = db if SUPABASE_SERVICE_ROLE_KEY else auth_client
                 profile = lookup.table('profiles').select('role, customer_id').eq('id', user_id).execute()
                 row = profile.data[0] if profile.data else {}
-                metadata = getattr(response.user, 'user_metadata', None)
-                has_shop_request = isinstance(metadata, dict) and isinstance(metadata.get('quickrent_storefront'), dict)
-                if row.get('role') == 'admin':
+                if row.get('role') == 'admin' and not shop_entry:
                     account = {'id': user_id, 'email': email}
                     session_key, destination = 'user', 'dashboard'
-                elif row.get('role') == 'owner' or (not row and has_shop_request):
+                elif row.get('role') in ('owner', 'admin'):
                     if not app.config['MARKETPLACE_ENABLED']:
                         return render_template('login.html', customer_entry=customer_entry, email=email,
                             form_token=form_token, error='Storefront access is not enabled in this environment.'), 503
-                    # The verified user's own JWT reaches shop RLS; mutable metadata never grants staff access.
+                    # Even staff entering through Shop Owner receive only an owner session.
                     store = complete_owner_setup(auth_client, response.user)
                     account = {'user_id': user_id, 'shop_id': store['id'] if store else None}
                     session_key, destination = 'shop_owner', 'shop_dashboard'
@@ -711,7 +718,8 @@ def customer_dashboard():
 def customer_nearby_shops():
     if getattr(g, 'login_expired', False):
         return require_sign_in('customer_login')
-    response = app.make_response(local_shops.search())
+    directory = (lambda: published_shops(public_database())) if app.config['MARKETPLACE_ENABLED'] else None
+    response = app.make_response(local_shops.search(directory))
     response.headers['Cache-Control'] = 'private, no-store'
     return response
 
@@ -753,7 +761,7 @@ def customer_vehicles():
         rows = query.execute().data or []
         managed_shops = {row['shop_id'] for row in rows if row.get('shop_id')}
         if managed_shops:
-            published = db.table('shop_profiles').select('id').in_('id', list(managed_shops)).eq('is_published', True).execute().data or []
+            published = db.table('marketplace_shops').select('id').in_('id', list(managed_shops)).eq('is_published', True).execute().data or []
             visible_shops = {str(shop['id']) for shop in published}
             rows = [row for row in rows if not row.get('shop_id') or str(row['shop_id']) in visible_shops]
         customer_fields = {'id', 'name', 'type', 'status', 'daily_rate', 'brand', 'year', 'fuel',
@@ -1134,6 +1142,9 @@ def submit_review():
     if (not isinstance(booking_id, str) or not booking_id or type(rating) is not int
             or not 1 <= rating <= 5 or not isinstance(comment, str) or len(comment) > 1000):
         return jsonify({'success': False, 'error': 'Enter a rating from 1 to 5 and a comment under 1,000 characters.'}), 400
+    comment = comment.strip() or None
+    if comment and len(comment) < 3:
+        return jsonify(success=False, error='Leave the comment blank or enter at least three characters.'), 400
     booking = db.table('bookings').select('vehicle_id').eq('id', booking_id).eq('customer_id', cid).eq('status', 'completed').execute()
     if not booking.data or not booking.data[0].get('vehicle_id'):
         return jsonify({'success': False, 'error': 'Choose one of your completed rentals.'}), 404
@@ -1145,7 +1156,7 @@ def submit_review():
         return jsonify({'success': False, 'error': 'Sign in again before submitting a review.'}), 401
     try:
         user_database().table('reviews').insert({'customer_id': cid, 'vehicle_id': booking.data[0]['vehicle_id'],
-                                    'booking_id': booking_id, 'rating': rating, 'comment': comment.strip()}).execute()
+                                    'booking_id': booking_id, 'rating': rating, 'comment': comment}).execute()
         return jsonify({'success': True})
     except APIError as exc:
         if exc.code == '23505':
