@@ -214,6 +214,57 @@ class MarketplaceTests(unittest.TestCase):
         self.assertEqual(valid.status_code,302)
         self.assertEqual(self.db.writes[0][1][1]['shop_id'],'shop-a')
 
+    def test_owner_page_combines_shop_operations_without_leaking_other_shops(self):
+        self.owner()
+        self.db.data['bookings'].extend([
+            dict(self.db.data['bookings'][0], id='paid-booking', booking_ref='BK-OWN-PAID',
+                 status='completed', payment_status='paid', total_amount='125.50'),
+            dict(self.db.data['bookings'][0], id='other-booking', booking_ref='BK-HIDDEN',
+                 vehicle_id='out-of-scope', status='completed', payment_status='paid', total_amount=8888),
+        ])
+        self.db.data['verified_rental_reviews'].append(
+            dict(self.db.data['verified_rental_reviews'][0],
+                 shop_id='shop-b', vehicle_id='out-of-scope', comment='PRIVATE SHOP REVIEW'))
+        with patch.object(quickrent, 'user_database', return_value=self.db):
+            page = self.client.get('/shop/dashboard')
+        self.assertEqual(page.status_code, 200)
+        for fragment in ('overview', 'bookings', 'fleet', 'payments', 'reviews', 'storefront'):
+            self.assertIn(f'href="#{fragment}"'.encode(), page.data)
+            self.assertIn(f'id="{fragment}"'.encode(), page.data)
+        for value in ('BK-OWN-PAID', '125.50', 'Clear pickup instructions.', 'Edit storefront'):
+            self.assertIn(value.encode(), page.data)
+        for value in ('BK-HIDDEN', '8,888', 'PRIVATE SHOP REVIEW', 'DO-NOT-SEND', 'rider-id'):
+            self.assertNotIn(value.encode(), page.data)
+        self.assertEqual(self.client.get('/dashboard').location, '/login')
+
+    def test_owner_edit_stays_on_workspace_and_validation_does_not_write(self):
+        self.owner()
+        with patch.object(quickrent, 'user_database', return_value=self.db):
+            edit_page = self.client.get('/shop/dashboard?edit=near')
+            self.assertEqual(edit_page.status_code, 200)
+            self.assertIn(b'Edit Near City Scooter', edit_page.data)
+            self.assertEqual(self.client.get('/shop/dashboard?edit=out-of-scope').status_code, 404)
+            response = self.client.post('/shop/vehicles/near/edit', data={
+                'workspace':'1','form_token':'valid-form-token','name':'Near City Scooter',
+                'type':'scooter','daily_rate':'-5','status':'available',
+            })
+            self.assertEqual(response.status_code, 400)
+            self.assertIn(b'Check the information below.', response.data)
+            self.assertIn(b'id="vehicle-editor"', response.data)
+            self.assertFalse(self.db.writes)
+            posted = self.client.post('/shop/vehicles/near/edit', data={
+                'workspace':'1','form_token':'valid-form-token','name':'Near City Scooter',
+                'type':'scooter','daily_rate':'300','status':'available',
+            })
+            self.assertEqual(posted.location, '/shop/dashboard#fleet')
+            self.assertEqual(self.db.writes[0][2][0]['id'], 'near')
+
+    def test_customer_cannot_open_the_shop_workspace(self):
+        self.renter()
+        with patch.object(quickrent, 'user_database') as owner_db:
+            self.assertEqual(self.client.get('/shop/dashboard').location, '/login')
+            owner_db.assert_not_called()
+
     def test_owner_status_requires_explicit_confirmation(self):
         self.owner()
         data = {'form_token': 'valid-form-token', 'action': 'accept'}

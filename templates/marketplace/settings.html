@@ -1,16 +1,7 @@
 {% extends 'marketplace/base.html' %}
-{% from 'marketplace/_cards.html' import feedback, coordinates %}
 {% block title %}Storefront settings · QuickRent{% endblock %}
 {% block content %}
 {% set v=values|default(shop) %}
 <div class="market-page-title"><a href="{{ url_for('shop_dashboard') }}">← Shop workspace</a><h1>Storefront settings</h1><p>These details help riders find your public pickup location.</p></div>
-<form class="market-card market-form" action="{{ url_for('shop_settings') }}" method="post"><input type="hidden" name="form_token" value="{{ form_token|default(csrf_token|default('')) }}">
-{{ feedback(error, errors) }}
-<div class="market-fields"><label>Shop name <input name="shop_name" maxlength="100" required value="{{ v.shop_name or v.name or '' }}"></label>
-<label>City <input name="city" maxlength="80" required value="{{ v.city or '' }}"></label>
-<label class="market-span">Public address <input name="address" maxlength="180" required value="{{ v.address or '' }}"></label>
-<label class="market-span">Description <textarea name="description" maxlength="500" rows="4">{{ v.description or '' }}</textarea></label></div>
-{{ coordinates(v, true) }}
-<label class="market-check"><input type="checkbox" name="is_published" value="1" {% if v.is_published %}checked{% endif %}> Show this storefront publicly</label>
-<button class="market-button" type="submit">Save storefront</button></form>
+{% include 'marketplace/_settings_fields.html' %}
 {% endblock %}

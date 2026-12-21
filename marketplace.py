@@ -373,24 +373,55 @@ def register_marketplace(app, public_database, user_database, new_supabase):
                 return unavailable('register', values=values)
         return render('register', values=values)
 
+    def owner_workspace(client, shop, *, editor=None, vehicle=None, values=None, error=None):
+        try:
+            vehicles = client.table('vehicles').select('*').eq('shop_id', shop['id']).order('name').execute().data or []
+            fleet = {str(row['id']): row for row in vehicles}
+            bookings = []
+            if fleet:
+                bookings = client.table('bookings').select(
+                    'id,vehicle_id,booking_ref,start_date,end_date,status,payment_status,total_amount,pickup_location,dropoff_location'
+                ).in_('vehicle_id', list(fleet)).order('start_date', desc=True).limit(150).execute().data or []
+                for booking in bookings:
+                    booking['vehicle_name'] = fleet[str(booking['vehicle_id'])]['name']
+        except Exception:
+            return unavailable('dashboard', shop=None, vehicles=[], bookings=[])
+
+        if editor == 'edit' and vehicle is None:
+            vehicle = fleet.get(request.args.get('edit', ''))
+            if vehicle is None:
+                abort(404)
+
+        try:
+            reviews = client.table('verified_rental_reviews').select(
+                'vehicle_id,rating,comment,verified_at'
+            ).eq('shop_id', shop['id']).order('verified_at', desc=True).limit(5).execute().data or []
+        except (APIError, HTTPError):
+            app.logger.warning('Shop workspace reviews could not be loaded')
+            reviews = None
+
+        payments = [b for b in bookings if b.get('payment_status') in ('paid', 'pending', 'failed', 'refunded')]
+        paid_value = Decimal('0')
+        for row in payments:
+            if row.get('payment_status') == 'paid':
+                try:
+                    amount = Decimal(str(row.get('total_amount')))
+                    if amount.is_finite() and amount >= 0:
+                        paid_value += amount
+                except InvalidOperation:
+                    pass
+
+        return render('dashboard', shop=shop, vehicles=vehicles, bookings=bookings,
+                      payments=payments, paid_value=paid_value, reviews=reviews, fleet=fleet,
+                      editor=editor, edit_vehicle=vehicle, editor_values=values, error=error), 400 if error else 200
+
     @app.get('/shop/dashboard')
     @load_owner
     def shop_dashboard(client, shop):
         if not shop:
             return redirect(url_for('shop_settings'))
-        try:
-            vehicles = client.table('vehicles').select('*').eq('shop_id', shop['id']).order('name').execute().data or []
-            bookings = []
-            if vehicles:
-                names = {str(row['id']): row['name'] for row in vehicles}
-                bookings = client.table('bookings').select(
-                    'id,vehicle_id,booking_ref,start_date,end_date,status,payment_status,total_amount,pickup_location,dropoff_location'
-                ).in_('vehicle_id', list(names)).order('start_date', desc=True).limit(150).execute().data or []
-                for booking in bookings:
-                    booking['vehicle_name'] = names.get(str(booking['vehicle_id']))
-            return render('dashboard', shop=shop, vehicles=vehicles, bookings=bookings)
-        except Exception:
-            return unavailable('dashboard', shop=shop, vehicles=[], bookings=[])
+        editor = 'edit' if 'edit' in request.args else None
+        return owner_workspace(client, shop, editor=editor)
 
     @app.route('/shop/settings', methods=['GET','POST'])
     @load_owner
@@ -409,8 +440,10 @@ def register_marketplace(app, public_database, user_database, new_supabase):
                     owner = session['shop_owner']['user_id']
                     client.table('shop_profiles').insert(dict(data, owner_id=owner, slug=shop_slug(data['name'], owner))).execute()
                 flash('Storefront saved.', 'success')
-                return redirect(url_for('shop_dashboard'))
+                return redirect(url_for('shop_dashboard', _anchor='storefront'))
             except ValueError as exc:
+                if shop and form.get('workspace') == '1':
+                    return owner_workspace(client, shop, editor='storefront', values=values, error=str(exc))
                 return render('settings', shop=shop, values=values, error=str(exc)), 400
             except Exception:
                 return unavailable('settings', shop=shop, values=values)
@@ -434,8 +467,11 @@ def register_marketplace(app, public_database, user_database, new_supabase):
                 else:
                     client.table('vehicles').insert(dict(data, shop_id=shop['id'])).execute()
                 flash('Vehicle listing saved.', 'success')
-                return redirect(url_for('shop_dashboard'))
+                return redirect(url_for('shop_dashboard', _anchor='fleet'))
             except ValueError as exc:
+                if form.get('workspace') == '1':
+                    return owner_workspace(client, shop, editor='edit' if existing else 'new',
+                                           vehicle=existing, values=values, error=str(exc))
                 return render('vehicle_form', shop=shop, vehicle=existing, values=values, error=str(exc)), 400
             except Exception:
                 return unavailable('vehicle_form', shop=shop, vehicle=existing, values=values)

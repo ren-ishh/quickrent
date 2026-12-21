@@ -17,7 +17,7 @@
   <a class="market-brand" href="{{ url_for('marketplace') }}"><img src="{{ url_for('static', filename='pwa/quickrent.svg') }}" width="32" height="32" alt="">QuickRent</a>
   <nav aria-label="Primary">
     <a href="{{ url_for('marketplace') }}">Explore</a>
-    {% if customer %}<a href="{{ url_for('customer_bookings') }}">My bookings</a>{% elif shop_owner %}<a href="{{ url_for('shop_dashboard') }}">Shop workspace</a>{% elif user %}<a href="{{ url_for('dashboard') }}">Staff dashboard</a>{% else %}<a href="{{ url_for('customer_login') }}">Sign in</a>{% endif %}
+    {% if customer %}<a href="{{ url_for('customer_bookings') }}">My bookings</a>{% elif shop_owner %}<a href="{{ url_for('shop_dashboard') }}">Shop workspace</a>{% elif user %}<a href="{{ url_for('dashboard') }}">Staff dashboard</a>{% else %}<a href="{{ url_for('customer_login') }}">Sign in</a>{% if config.MARKETPLACE_ENABLED %}<a href="{{ url_for('shop_dashboard') }}">Shop Owner</a>{% endif %}{% endif %}
   </nav>
 </div></header>
 <main class="market-wrap" id="content" tabindex="-1">

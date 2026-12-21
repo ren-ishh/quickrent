@@ -1,0 +1,17 @@
+{% from 'marketplace/_cards.html' import feedback, coordinates %}
+<form class="market-card market-form" method="post" action="{{ url_for('shop_vehicle_edit', vehicle_id=vehicle.id) if vehicle else url_for('shop_vehicle_new') }}">
+<input type="hidden" name="form_token" value="{{ form_token|default(csrf_token|default('')) }}">
+{% if workspace %}<input type="hidden" name="workspace" value="1">{% endif %}
+{{ feedback(error, errors) }}
+<div class="market-fields">
+<label>Vehicle name <input name="name" maxlength="100" required value="{{ v.name or '' }}"></label>
+<label>Type <select name="type" required>{% for key, label in [('car','Car'),('bike','Bike'),('scooter','Scooter')] %}<option value="{{ key }}" {% if v.type == key %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<label>Brand <input name="brand" maxlength="70" value="{{ v.brand or '' }}"></label>
+<label>Model year <input name="year" type="number" min="1900" max="2100" inputmode="numeric" value="{{ v.year or '' }}"></label>
+<label>Daily rate (₹) <input name="daily_rate" type="number" min="1" max="1000000" step="0.01" inputmode="decimal" required value="{{ v.daily_rate or '' }}"></label>
+<label>Availability <select name="status" required>{% for key, label in [('available','Available'),('maintenance','In maintenance')] %}<option value="{{ key }}" {% if v.status == key %}selected{% endif %}>{{ label }}</option>{% endfor %}{% if v.status == 'rented' %}<option value="rented" selected>Rented · locked by booking</option>{% endif %}</select></label>
+<label class="market-span">Description <textarea name="description" maxlength="500" rows="3">{{ v.description or '' }}</textarea></label>
+</div>
+<p class="market-muted">Leave both coordinates blank to use your storefront’s pickup location.</p>{{ coordinates(v) }}
+<button class="market-button" type="submit">{{ 'Save vehicle' if vehicle else 'List vehicle' }}</button>
+</form>

@@ -1,21 +1,114 @@
 {% extends 'marketplace/base.html' %}
-{% block title %}Shop workspace · QuickRent{% endblock %}
+{% block title %}Shop Owner · QuickRent{% endblock %}
+{% macro booking_card(b, actions=false) %}
+<article class="market-card">
+  <div class="market-card-meta"><span class="market-badge">{{ b.status|default('pending')|title }}</span><span>{{ b.booking_ref or '' }}</span></div>
+  <h3>{{ b.vehicle_name or 'Vehicle rental' }}</h3>
+  <p>{{ b.start_date }} → {{ b.end_date }}</p>
+  {% if b.pickup_location %}<p><strong>Pickup:</strong> {{ b.pickup_location }}</p>{% endif %}
+  {% if b.dropoff_location %}<p><strong>Drop-off:</strong> {{ b.dropoff_location }}</p>{% endif %}
+  {% if actions %}<form class="market-actions" method="post" action="{{ url_for('shop_booking_status', booking_id=b.id) }}">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+    {% if b.status == 'pending' %}
+      <button class="market-button market-button-small" name="action" value="accept">Accept request</button>
+      <button class="market-button market-secondary market-button-small" name="action" value="decline">Decline</button>
+    {% elif b.status == 'active' %}
+      <button class="market-button market-button-small" name="action" value="complete">Mark completed</button>
+    {% endif %}
+  </form>{% endif %}
+</article>
+{% endmacro %}
 {% block content %}
-<div class="market-page-title"><p class="market-kicker">Shop workspace</p><h1>{{ shop.name }}</h1><p>Manage your fleet and respond to incoming rental requests.</p><form method="post" action="{{ url_for('shop_logout') }}"><input type="hidden" name="form_token" value="{{ form_token }}"><button class="market-button market-secondary market-button-small">Sign out</button></form><div class="market-actions"><a class="market-button" href="{{ url_for('shop_vehicle_new') }}">List a vehicle</a><a class="market-button market-secondary" href="{{ url_for('shop_settings') }}">Edit storefront</a>{% if shop.is_published and shop.slug %}<a href="{{ url_for('public_shop', slug=shop.slug) }}">View public storefront</a>{% else %}<span class="market-badge">Not published</span>{% endif %}</div></div>
-{% if error %}<p class="market-error" role="alert">{{ error }}</p>{% endif %}
-<section aria-labelledby="incoming-title" class="market-section"><h2 id="incoming-title">Bookings</h2>
-{% if bookings %}<div class="market-grid">{% for b in bookings %}<article class="market-card">
-<div class="market-card-meta"><span class="market-badge">{{ b.status|default('pending')|title }}</span>{% if b.booking_ref %}<span>{{ b.booking_ref }}</span>{% endif %}</div>
-<h3>{{ b.vehicle_name or (b.vehicles.name if b.vehicles else 'Vehicle rental') }}</h3>
-<p>{{ b.start_date }} → {{ b.end_date }}</p>
-{% if b.pickup_location %}<p><strong>Pickup:</strong> {{ b.pickup_location }}</p>{% endif %}
-{% if b.dropoff_location %}<p><strong>Drop-off:</strong> {{ b.dropoff_location }}</p>{% endif %}
-{% if b.total_amount is defined and b.total_amount is not none %}<p><strong>₹{{ '{:,.2f}'.format(b.total_amount|float) }}</strong> · {{ b.payment_status|default('pending')|title }}</p>{% endif %}
-{% if b.status in ['pending','active'] %}<form class="market-actions" method="post" action="{{ url_for('shop_booking_status', booking_id=b.id) }}">
-<input type="hidden" name="form_token" value="{{ form_token|default(csrf_token|default('')) }}">
-{% if b.status == 'pending' %}<button class="market-button market-button-small" name="action" value="accept">Accept request</button><button class="market-button market-secondary market-button-small" name="action" value="decline">Decline</button>{% else %}<button class="market-button market-button-small" name="action" value="complete">Mark completed</button>{% endif %}
-</form>{% endif %}</article>{% endfor %}</div>{% else %}<p class="market-empty">No bookings yet. Requests will appear here when riders book your vehicles.</p>{% endif %}
+<div class="market-page-title">
+  <p class="market-kicker">Shop Owner</p><h1>{{ shop.name if shop else 'Shop workspace' }}</h1>
+  {% if shop %}<p>Manage your listings, reservations, payment status, and storefront in one place.</p>{% endif %}
+</div>
+{% if not shop %}
+  <p class="market-error" role="alert">{{ error or 'Your shop could not be loaded.' }}</p>
+{% else %}
+<nav class="market-actions" aria-label="Shop workspace sections">
+  {% for anchor, label in [('overview','Overview'),('bookings','Bookings'),('fleet','Vehicles'),('payments','Payments'),('reviews','Reviews'),('storefront','Storefront')] %}
+  <a class="market-button market-secondary market-button-small" href="#{{ anchor }}">{{ label }}</a>
+  {% endfor %}
+  <form method="post" action="{{ url_for('shop_logout') }}"><input type="hidden" name="form_token" value="{{ form_token }}"><button class="market-button market-secondary market-button-small">Sign out</button></form>
+</nav>
+{% set workspace = true %}
+{% set active = bookings|selectattr('status','in',['pending','active'])|list %}
+{% set history = bookings|rejectattr('status','in',['pending','active'])|list %}
+<section id="overview" aria-labelledby="overview-title" class="market-section">
+  <h2 id="overview-title">Overview</h2>
+  <div class="market-grid">
+    <article class="market-card"><h3>Fleet</h3><p><strong>{{ vehicles|length }}</strong> listed · {{ vehicles|selectattr('status','equalto','available')|list|length }} available</p></article>
+    <article class="market-card"><h3>Rentals</h3><p><strong>{{ active|selectattr('status','equalto','pending')|list|length }}</strong> pending · {{ active|selectattr('status','equalto','active')|list|length }} active</p></article>
+    <article class="market-card"><h3>Paid booking value</h3><p><strong>₹{{ '{:,.2f}'.format(paid_value) }}</strong></p><p class="market-muted">Recent bookings only. Not a payout balance.</p></article>
+  </div>
 </section>
-<section aria-labelledby="fleet-title" class="market-section"><h2 id="fleet-title">Your vehicles</h2>
-{% if vehicles %}<div class="market-grid">{% for v in vehicles %}<article class="market-card"><div class="market-card-meta"><span class="market-badge">{{ v.status|title }}</span><span>{{ v.type|title }}</span></div><h3>{{ v.name }}</h3><p>₹{{ '{:,.2f}'.format(v.daily_rate|float) }} / day</p><a href="{{ url_for('shop_vehicle_edit', vehicle_id=v.id) }}" aria-label="Edit {{ v.name }}">Edit vehicle</a></article>{% endfor %}</div>{% else %}<div class="market-empty"><p>Your fleet is empty.</p><a href="{{ url_for('shop_vehicle_new') }}">List your first vehicle</a></div>{% endif %}
-</section>{% endblock %}
+<section id="bookings" aria-labelledby="bookings-title" class="market-section">
+  <h2 id="bookings-title">Bookings and rentals</h2><p class="market-muted">Shows the latest 150 bookings by pickup date.</p>
+  {% if active %}<div class="market-grid">{% for b in active %}{{ booking_card(b, true) }}{% endfor %}</div>
+  {% else %}<p class="market-empty">No pending or active rentals.</p>{% endif %}
+  {% if history %}
+  <details class="market-section market-owner-disclosure"><summary>Rental history ({{ history|length }})</summary>
+    <div class="market-grid">{% for b in history %}{{ booking_card(b) }}{% endfor %}</div>
+  </details>{% endif %}
+</section>
+<section id="fleet" aria-labelledby="fleet-title" class="market-section">
+  <h2 id="fleet-title">Vehicles</h2>
+  {% if editor == 'edit' %}
+    <div id="vehicle-editor">
+      <h3>Edit {{ edit_vehicle.name }}</h3>
+      {% with vehicle=edit_vehicle, v=editor_values if editor_values is not none else edit_vehicle %}
+        {% include 'marketplace/_vehicle_form_fields.html' %}
+      {% endwith %}
+      <a href="{{ url_for('shop_dashboard', _anchor='fleet') }}">Cancel edit</a>
+    </div>
+  {% endif %}
+  <details class="market-section market-owner-disclosure" {% if editor == 'new' %}open{% endif %}>
+    <summary>List a vehicle</summary>
+    {% with vehicle=none, v=editor_values if editor == 'new' else {}, error=error if editor == 'new' else none %}
+      {% include 'marketplace/_vehicle_form_fields.html' %}
+    {% endwith %}
+  </details>
+  {% if vehicles %}<div class="market-grid">{% for v in vehicles %}
+    <article class="market-card">
+      <div class="market-card-meta"><span class="market-badge">{{ v.status|title }}</span><span>{{ v.type|title }}</span></div>
+      <h3>{{ v.name }}</h3><p>₹{{ '{:,.2f}'.format(v.daily_rate|float) }} / day</p>
+      <a href="{{ url_for('shop_dashboard', edit=v.id, _anchor='vehicle-editor') }}" aria-label="Edit {{ v.name }}">Edit vehicle</a>
+    </article>{% endfor %}</div>
+  {% else %}<p class="market-empty">Your fleet is empty. List your first vehicle to start accepting bookings.</p>{% endif %}
+</section>
+<section id="payments" aria-labelledby="payments-title" class="market-section">
+  <h2 id="payments-title">Payment status</h2><p class="market-muted">Payment status and booking amounts are read-only. This is not a settlement or refund screen.</p>
+  {% if payments %}
+    <ul class="market-grid market-owner-payment-list">{% for b in payments %}
+      <li class="market-card"><h3>{{ b.booking_ref or b.vehicle_name }}</h3><p>{{ b.vehicle_name }}</p>
+        <p><span class="market-badge">{{ b.payment_status|title }}</span>{% if b.total_amount is not none %} · ₹{{ '{:,.2f}'.format(b.total_amount|float) }}{% endif %}</p>
+      </li>
+    {% endfor %}</ul>
+  {% else %}<p class="market-empty">No payment statuses to show yet.</p>{% endif %}
+</section>
+<section id="reviews" aria-labelledby="reviews-title" class="market-section">
+  <h2 id="reviews-title">Recent verified reviews</h2><p class="market-muted">Only reviews linked to completed rentals appear here. This feedback is read-only.</p>
+  {% if reviews is none %}<p class="market-empty">Reviews are temporarily unavailable.</p>
+  {% elif reviews %}<div class="market-grid">{% for review in reviews %}
+    <article class="market-card">
+      {% set reviewed_vehicle = fleet.get(review.vehicle_id|string) %}
+      <h3>{{ reviewed_vehicle.name if reviewed_vehicle else 'Completed rental' }}</h3>
+      <p><strong>{{ review.rating }} / 5</strong>{% if review.verified_at %} · {{ (review.verified_at|string)[:10] }}{% endif %}</p>
+      {% if review.comment %}<p>{{ review.comment }}</p>{% endif %}
+    </article>
+  {% endfor %}</div>
+  {% else %}<p class="market-empty">No verified reviews yet.</p>{% endif %}
+</section>
+<section id="storefront" aria-labelledby="storefront-title" class="market-section">
+  <h2 id="storefront-title">Storefront</h2>
+  <p>{% if shop.is_published and shop.slug %}<a href="{{ url_for('public_shop', slug=shop.slug) }}">View public storefront</a>{% else %}<span class="market-badge">Not published</span>{% endif %}</p>
+  <details class="market-section market-owner-disclosure" {% if editor == 'storefront' %}open{% endif %}>
+    <summary>Edit storefront</summary>
+    {% with v=editor_values if editor == 'storefront' else shop, error=error if editor == 'storefront' else none %}
+      {% include 'marketplace/_settings_fields.html' %}
+    {% endwith %}
+  </details>
+</section>
+{% endif %}
+{% endblock %}
