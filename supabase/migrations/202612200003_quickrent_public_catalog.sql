@@ -5,7 +5,7 @@ CREATE VIEW public.marketplace_vehicles WITH (security_barrier=true) AS
  SELECT v.id, v.name, v.type, v.brand, v.year, v.daily_rate, v.status,
         v.latitude, v.longitude, v.shop_id, v.description
  FROM public.vehicles v
- JOIN public.shop_profiles s ON s.id = v.shop_id AND s.is_published;
+ JOIN public.shops s ON s.id = v.shop_id AND s.is_published;
 CREATE VIEW public.marketplace_shop_ratings WITH (security_barrier=true) AS
  SELECT shop_id, round(avg(rating)::numeric, 1) AS rating_avg, count(*) AS rating_count
  FROM public.verified_rental_reviews GROUP BY shop_id;

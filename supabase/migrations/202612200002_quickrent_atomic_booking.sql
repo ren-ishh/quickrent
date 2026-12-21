@@ -10,6 +10,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   rider public.profiles.customer_id%TYPE;
   selected_vehicle public.vehicles%ROWTYPE;
+  shop_owner public.shops.owner_id%TYPE;
   reference text;
   total numeric;
   pickup_name text;
@@ -60,7 +61,7 @@ BEGIN
   END IF;
 
   SELECT v.* INTO selected_vehicle FROM public.vehicles v
-  JOIN public.shop_profiles s ON s.id = v.shop_id
+  JOIN public.shops s ON s.id = v.shop_id
   WHERE v.id::text = vehicle_key AND s.is_published AND s.owner_id <> auth.uid()
   FOR UPDATE OF v;
 
@@ -71,16 +72,17 @@ BEGIN
     RETURN jsonb_build_object('success',false,'error','Vehicle is unavailable');
   END IF;
 
+  SELECT s.owner_id INTO shop_owner FROM public.shops s WHERE s.id = selected_vehicle.shop_id;
   total := round((return_date-pickup_date) * selected_vehicle.daily_rate::numeric, 2);
   reference := 'BK-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
 
   INSERT INTO public.bookings(
-    booking_ref, customer_id, vehicle_id, start_date, end_date, total_amount,
+    booking_ref, customer_id, vehicle_id, shop_id, owner_id, start_date, end_date, total_amount,
     pickup_location, dropoff_location, pickup_latitude, pickup_longitude,
     dropoff_latitude, dropoff_longitude, distance_km, estimated_duration_minutes,
     status, payment_status
   ) VALUES (
-    reference, rider, selected_vehicle.id, pickup_date, return_date, total,
+    reference, rider, selected_vehicle.id, selected_vehicle.shop_id, shop_owner, pickup_date, return_date, total,
     pickup_name, dropoff_name, pickup_lat, pickup_lng,
     dropoff_lat, dropoff_lng, route_km, route_minutes, 'pending', 'pending'
   );

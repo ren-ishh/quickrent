@@ -75,9 +75,10 @@ def vehicle_fields(values):
         rate = Decimal(str(values.get('daily_rate', '')).strip())
         if not rate.is_finite() or not Decimal('1') <= rate <= Decimal('1000000'):
             raise InvalidOperation()
-        rate = rate.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        if rate != rate.to_integral_value():
+            raise InvalidOperation()
     except (InvalidOperation, ValueError):
-        raise ValueError('Enter a daily rate between ₹1 and ₹10,00,000.') from None
+        raise ValueError('Enter a daily rate in whole rupees between ₹1 and ₹10,00,000.') from None
     try:
         year = int(values['year']) if values.get('year') else None
         if year is not None and not 1900 <= year <= 2100:
@@ -92,7 +93,7 @@ def vehicle_fields(values):
     return {
         'name': text_field(values, 'name', 100, True), 'type': kind,
         'brand': text_field(values, 'brand', 70), 'year': year, 'fuel': text_field(values, 'fuel', 30) or 'Petrol',
-        'daily_rate': float(rate), 'latitude': lat, 'longitude': lng,
+        'daily_rate': int(rate), 'latitude': lat, 'longitude': lng,
         'description': text_field(values, 'description', 500), 'status': status,
     }
 
@@ -254,7 +255,7 @@ def register_marketplace(app, public_database, user_database, new_supabase):
                           notice='The public marketplace is not enabled here yet. Existing riders can still sign in.', **ctx)
         try:
             db = public_database()
-            shops = db.table('shop_profiles').select(SHOP_FIELDS).eq('is_published', True).order('name').limit(150).execute().data or []
+            shops = db.table('marketplace_shops').select(SHOP_FIELDS).eq('is_published', True).order('name').limit(150).execute().data or []
             if city:
                 shops = [shop for shop in shops if search_key(city) in search_key(shop['city'])]
             by_id = {str(shop['id']): shop for shop in shops}
@@ -304,7 +305,7 @@ def register_marketplace(app, public_database, user_database, new_supabase):
             abort(404)
         try:
             db = public_database()
-            shop = first(db.table('shop_profiles').select(SHOP_FIELDS).eq('slug', slug).eq('is_published', True))
+            shop = first(db.table('marketplace_shops').select(SHOP_FIELDS).eq('slug', slug).eq('is_published', True))
             if not shop:
                 abort(404)
             vehicles = db.table('marketplace_vehicles').select(PUBLIC_VEHICLE_FIELDS).eq('shop_id', shop['id']).order('name').limit(150).execute().data or []
@@ -329,7 +330,7 @@ def register_marketplace(app, public_database, user_database, new_supabase):
             vehicle = first(db.table('marketplace_vehicles').select(PUBLIC_VEHICLE_FIELDS).eq('id', vehicle_id))
             if not vehicle:
                 abort(404)
-            shop = first(db.table('shop_profiles').select(SHOP_FIELDS).eq('id', vehicle['shop_id']).eq('is_published', True))
+            shop = first(db.table('marketplace_shops').select(SHOP_FIELDS).eq('id', vehicle['shop_id']).eq('is_published', True))
             if not shop:
                 abort(404)
             decorate_ratings(db, [shop], [vehicle])

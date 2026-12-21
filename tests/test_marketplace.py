@@ -96,7 +96,7 @@ class DemoDB:
         }
 
     def table(self, table):
-        return Query(self, table)
+        return Query(self, 'shop_profiles' if table == 'marketplace_shops' else table)
 
 
 class MarketplaceTests(unittest.TestCase):
@@ -117,6 +117,12 @@ class MarketplaceTests(unittest.TestCase):
             sess['customer'] = {'id':'rider-id','name':'Sample','email':'sample@example.test'}
             sess['access_token'] = 'rider-jwt'
             sess['auth_expires'] = int(time.time()) + 300
+
+    def test_vehicle_prices_match_whole_rupee_storage(self):
+        fields = {'name':'City bike','type':'bike','status':'available','daily_rate':'850.00'}
+        self.assertEqual(vehicle_fields(fields)['daily_rate'], 850)
+        with self.assertRaisesRegex(ValueError, 'whole rupees'):
+            vehicle_fields(dict(fields, daily_rate='850.50'))
 
     def test_marketplace_sorts_nearby_and_uses_verified_aggregate(self):
         with patch.object(quickrent, 'public_database', return_value=self.db):

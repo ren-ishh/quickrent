@@ -1,59 +1,74 @@
 BEGIN;
 
-CREATE TABLE public.shop_profiles (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id uuid NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE RESTRICT,
-  slug text NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$'),
-  name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 2 AND 100),
-  description text NOT NULL DEFAULT '' CHECK (char_length(description) <= 1200),
-  city text NOT NULL CHECK (char_length(btrim(city)) BETWEEN 1 AND 100),
-  address text NOT NULL CHECK (char_length(btrim(address)) BETWEEN 1 AND 240),
-  latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
-  longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  is_published boolean NOT NULL DEFAULT false
-);
+-- Reuse the existing storefront and all its foreign keys. The compatibility
+-- view only maps field names; it inherits the caller's grants and row policies.
+ALTER TABLE public.shops ADD COLUMN IF NOT EXISTS is_published boolean NOT NULL DEFAULT false;
 ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '';
-ALTER TABLE public.vehicles ADD COLUMN shop_id uuid REFERENCES public.shop_profiles(id) ON DELETE RESTRICT;
-CREATE INDEX quickrent_vehicles_shop_idx ON public.vehicles(shop_id);
-ALTER TABLE public.reviews ADD COLUMN rental_verified_at timestamptz;
+CREATE INDEX IF NOT EXISTS quickrent_vehicles_shop_idx ON public.vehicles(shop_id);
+ALTER TABLE public.reviews ADD COLUMN IF NOT EXISTS rental_verified_at timestamptz;
 CREATE UNIQUE INDEX quickrent_one_verified_review_per_booking
   ON public.reviews(booking_id) WHERE rental_verified_at IS NOT NULL;
 
-ALTER TABLE public.shop_profiles ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.shop_profiles FROM PUBLIC, anon, authenticated;
-GRANT SELECT (id, slug, name, description, city, address, latitude, longitude, created_at, is_published)
-  ON public.shop_profiles TO anon;
-GRANT SELECT ON public.shop_profiles TO authenticated;
-GRANT INSERT (owner_id, slug, name, description, city, address, latitude, longitude, is_published)
-  ON public.shop_profiles TO authenticated;
-GRANT UPDATE (slug, name, description, city, address, latitude, longitude, is_published)
-  ON public.shop_profiles TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.shop_profiles TO service_role;
-CREATE POLICY quickrent_shop_read ON public.shop_profiles FOR SELECT TO anon, authenticated
+ALTER TABLE public.shops ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.shops FROM PUBLIC, anon, authenticated;
+GRANT SELECT (id, slug, shop_name, bio, city, address, latitude, longitude, created_at, is_published)
+  ON public.shops TO anon;
+GRANT SELECT (id, owner_id, slug, shop_name, bio, city, address, latitude, longitude, created_at, is_published)
+  ON public.shops TO authenticated;
+GRANT INSERT (owner_id, slug, shop_name, bio, city, address, latitude, longitude, is_published)
+  ON public.shops TO authenticated;
+GRANT UPDATE (slug, shop_name, bio, city, address, latitude, longitude, is_published)
+  ON public.shops TO authenticated;
+CREATE POLICY quickrent_shop_read_guard ON public.shops AS RESTRICTIVE FOR SELECT TO anon, authenticated
   USING (is_published OR owner_id = (SELECT auth.uid()));
-CREATE POLICY quickrent_shop_create ON public.shop_profiles FOR INSERT TO authenticated
+CREATE POLICY quickrent_shop_read ON public.shops FOR SELECT TO anon, authenticated
+  USING (is_published OR owner_id = (SELECT auth.uid()));
+CREATE POLICY quickrent_shop_create_guard ON public.shops AS RESTRICTIVE FOR INSERT TO authenticated
   WITH CHECK (owner_id = (SELECT auth.uid()));
-CREATE POLICY quickrent_shop_edit ON public.shop_profiles FOR UPDATE TO authenticated
+CREATE POLICY quickrent_shop_create ON public.shops FOR INSERT TO authenticated
+  WITH CHECK (owner_id = (SELECT auth.uid()));
+CREATE POLICY quickrent_shop_edit_guard ON public.shops AS RESTRICTIVE FOR UPDATE TO authenticated
   USING (owner_id = (SELECT auth.uid())) WITH CHECK (owner_id = (SELECT auth.uid()));
+CREATE POLICY quickrent_shop_edit ON public.shops FOR UPDATE TO authenticated
+  USING (owner_id = (SELECT auth.uid())) WITH CHECK (owner_id = (SELECT auth.uid()));
+
+CREATE VIEW public.shop_profiles WITH (security_invoker=true, security_barrier=true) AS
+ SELECT id, owner_id, slug, shop_name AS name, bio AS description, city, address,
+        latitude, longitude, created_at, is_published FROM public.shops;
+REVOKE ALL ON public.shop_profiles FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.shop_profiles TO authenticated, service_role;
+
+-- Guests never query the editable owner view or receive owner identities.
+CREATE VIEW public.marketplace_shops WITH (security_barrier=true) AS
+ SELECT id, slug, shop_name AS name, bio AS description, city, address,
+        latitude, longitude, created_at, is_published
+ FROM public.shops WHERE is_published;
+REVOKE ALL ON public.marketplace_shops FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.marketplace_shops TO anon, authenticated, service_role;
 
 -- Guards are restrictive so older permissive policies cannot widen shop ownership.
 ALTER TABLE public.vehicles ENABLE ROW LEVEL SECURITY;
-CREATE POLICY quickrent_vehicle_visible ON public.vehicles AS RESTRICTIVE FOR SELECT TO anon, authenticated
+REVOKE INSERT, UPDATE, DELETE ON public.vehicles FROM PUBLIC, anon, authenticated;
+GRANT INSERT (id, shop_id, name, type, brand, year, fuel, daily_rate, latitude, longitude, description, status)
+  ON public.vehicles TO authenticated;
+GRANT UPDATE (name, type, brand, year, fuel, daily_rate, latitude, longitude, description, status)
+  ON public.vehicles TO authenticated;
+CREATE POLICY quickrent_vehicle_no_anonymous ON public.vehicles AS RESTRICTIVE FOR SELECT TO anon USING (false);
+CREATE POLICY quickrent_vehicle_visible ON public.vehicles AS RESTRICTIVE FOR SELECT TO authenticated
   USING ((SELECT auth.uid()) IS NOT NULL AND
-    (shop_id IS NULL OR EXISTS (SELECT 1 FROM public.shop_profiles s WHERE s.id = vehicles.shop_id)));
-CREATE POLICY quickrent_vehicle_public_read ON public.vehicles FOR SELECT TO anon, authenticated
-  USING (EXISTS (SELECT 1 FROM public.shop_profiles s WHERE s.id = vehicles.shop_id));
+    (shop_id IS NULL OR EXISTS (SELECT 1 FROM public.shops s WHERE s.id = vehicles.shop_id)));
+CREATE POLICY quickrent_vehicle_public_read ON public.vehicles FOR SELECT TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.shops s WHERE s.id = vehicles.shop_id));
 CREATE POLICY quickrent_vehicle_insert_guard ON public.vehicles AS RESTRICTIVE FOR INSERT TO anon, authenticated
-  WITH CHECK (EXISTS (SELECT 1 FROM public.shop_profiles s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())));
+  WITH CHECK (EXISTS (SELECT 1 FROM public.shops s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())));
 CREATE POLICY quickrent_vehicle_insert_owner ON public.vehicles FOR INSERT TO authenticated
-  WITH CHECK (EXISTS (SELECT 1 FROM public.shop_profiles s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())));
+  WITH CHECK (EXISTS (SELECT 1 FROM public.shops s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())));
 CREATE POLICY quickrent_vehicle_update_guard ON public.vehicles AS RESTRICTIVE FOR UPDATE TO anon, authenticated
-  USING (EXISTS (SELECT 1 FROM public.shop_profiles s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())))
-  WITH CHECK (EXISTS (SELECT 1 FROM public.shop_profiles s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())));
+  USING (EXISTS (SELECT 1 FROM public.shops s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.shops s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())));
 CREATE POLICY quickrent_vehicle_update_owner ON public.vehicles FOR UPDATE TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.shop_profiles s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())))
-  WITH CHECK (EXISTS (SELECT 1 FROM public.shop_profiles s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())));
+  USING (EXISTS (SELECT 1 FROM public.shops s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.shops s WHERE s.id = vehicles.shop_id AND s.owner_id = (SELECT auth.uid())));
 CREATE POLICY quickrent_vehicle_delete_guard ON public.vehicles AS RESTRICTIVE FOR DELETE TO anon, authenticated
   USING (false);
 
@@ -94,16 +109,23 @@ $$;
 REVOKE ALL ON FUNCTION public.quickrent_current_customer() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.quickrent_current_customer() TO anon, authenticated, service_role;
 
+-- The browser must not be able to read or write customer records or payment
+-- amounts directly. Legacy Flask staff operations use the server-side client.
+ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.customers, public.payments FROM PUBLIC, anon, authenticated;
+
 ALTER TABLE public.bookings ENABLE ROW LEVEL SECURITY;
-CREATE POLICY quickrent_booking_read_guard ON public.bookings AS RESTRICTIVE FOR SELECT TO anon, authenticated
+CREATE POLICY quickrent_booking_no_anonymous ON public.bookings AS RESTRICTIVE FOR SELECT TO anon USING (false);
+CREATE POLICY quickrent_booking_read_guard ON public.bookings AS RESTRICTIVE FOR SELECT TO authenticated
   USING (customer_id::text = (SELECT public.quickrent_current_customer()) OR EXISTS (
-    SELECT 1 FROM public.vehicles v JOIN public.shop_profiles s ON s.id = v.shop_id
+    SELECT 1 FROM public.vehicles v JOIN public.shops s ON s.id = v.shop_id
     WHERE v.id = bookings.vehicle_id AND s.owner_id = (SELECT auth.uid())));
 CREATE POLICY quickrent_booking_rider_read ON public.bookings FOR SELECT TO authenticated
   USING (customer_id::text = (SELECT public.quickrent_current_customer()));
 CREATE POLICY quickrent_booking_owner_read ON public.bookings FOR SELECT TO authenticated
   USING (EXISTS (
-    SELECT 1 FROM public.vehicles v JOIN public.shop_profiles s ON s.id = v.shop_id
+    SELECT 1 FROM public.vehicles v JOIN public.shops s ON s.id = v.shop_id
     WHERE v.id = bookings.vehicle_id AND s.owner_id = (SELECT auth.uid())));
 
 -- Existing renter mutation policies (if any) cannot be used to create a
@@ -128,17 +150,17 @@ BEGIN
   END IF;
   IF requested_status = 'active' THEN
     UPDATE public.bookings b SET status = 'active'
-    FROM public.vehicles v JOIN public.shop_profiles s ON s.id = v.shop_id
+    FROM public.vehicles v JOIN public.shops s ON s.id = v.shop_id
     WHERE b.id::text = booking_id AND b.vehicle_id = v.id
       AND s.owner_id = auth.uid() AND b.status = 'pending';
   ELSIF requested_status = 'cancelled' THEN
     UPDATE public.bookings b SET status = 'cancelled'
-    FROM public.vehicles v JOIN public.shop_profiles s ON s.id = v.shop_id
+    FROM public.vehicles v JOIN public.shops s ON s.id = v.shop_id
     WHERE b.id::text = booking_id AND b.vehicle_id = v.id
       AND s.owner_id = auth.uid() AND b.status = 'pending';
   ELSIF requested_status = 'completed' THEN
     UPDATE public.bookings b SET status = 'completed'
-    FROM public.vehicles v JOIN public.shop_profiles s ON s.id = v.shop_id
+    FROM public.vehicles v JOIN public.shops s ON s.id = v.shop_id
     WHERE b.id::text = booking_id AND b.vehicle_id = v.id
       AND s.owner_id = auth.uid() AND b.status = 'active';
   ELSE
@@ -191,7 +213,7 @@ BEGIN
      OR NOT EXISTS (
        SELECT 1 FROM public.bookings b
        JOIN public.vehicles v ON v.id = b.vehicle_id
-       JOIN public.shop_profiles s ON s.id = v.shop_id
+       JOIN public.shops s ON s.id = v.shop_id
        WHERE b.id = NEW.booking_id AND b.customer_id = NEW.customer_id
          AND b.vehicle_id = NEW.vehicle_id AND b.status = 'completed'
          AND s.owner_id <> (SELECT auth.uid())
@@ -199,12 +221,14 @@ BEGIN
     RAISE EXCEPTION 'Feedback requires your own completed rental' USING ERRCODE = '42501';
   END IF;
 
+  SELECT v.shop_id INTO NEW.shop_id FROM public.vehicles v WHERE v.id = NEW.vehicle_id;
+  NEW.is_hidden := false;
   NEW.rental_verified_at := now();
   RETURN NEW;
 END
 $$;
 REVOKE ALL ON FUNCTION public.quickrent_verify_rental_review() FROM PUBLIC;
-CREATE TRIGGER quickrent_verify_rental_review BEFORE INSERT OR UPDATE OR DELETE ON public.reviews
+CREATE TRIGGER zz_quickrent_verify_rental_review BEFORE INSERT OR UPDATE OR DELETE ON public.reviews
   FOR EACH ROW EXECUTE FUNCTION public.quickrent_verify_rental_review();
 
 -- Public projection intentionally omits customer IDs, booking IDs and private
@@ -213,8 +237,8 @@ CREATE VIEW public.verified_rental_reviews WITH (security_barrier=true) AS
   SELECT r.vehicle_id, v.shop_id, r.rating, r.comment, r.rental_verified_at AS verified_at
   FROM public.reviews r
   JOIN public.vehicles v ON v.id = r.vehicle_id
-  JOIN public.shop_profiles s ON s.id = v.shop_id AND s.is_published
-  WHERE r.rental_verified_at IS NOT NULL;
+  JOIN public.shops s ON s.id = v.shop_id AND s.is_published
+  WHERE r.rental_verified_at IS NOT NULL AND NOT r.is_hidden;
 REVOKE ALL ON public.verified_rental_reviews FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.verified_rental_reviews TO anon, authenticated, service_role;
 

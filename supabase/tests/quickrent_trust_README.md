@@ -19,3 +19,11 @@ The test database deliberately starts with broad older policies. The checks veri
 - Do not expose the raw reviews table as public data. Read `verified_rental_reviews`, whose public projection omits booking/customer IDs and excludes unpublished shops. Older comments are preserved, not retroactively marked verified.
 - Legacy admin or other endpoints using a service role must continue to authenticate and scope their writes independently; RLS does not limit that role. Do not authorize a marketplace owner for a site-wide legacy admin route. The review trigger protects verified review updates and deletes regardless of caller.
 - Recommend archived/unpublished listings rather than hard deleting vehicles. Keep financial reconciliation, concurrent provider callbacks and test-mode checkout separate from the booking-allocation test.
+
+The existing-schema regression is a separate run with
+`quickrent_existing_shops_fixture.sql`, all repository migrations in order,
+then `quickrent_existing_shops_assertions.sql`. That fixture uses UUID
+identifiers, pre-existing foreign keys and whole-rupee amounts. It seeds
+shops and bookings **before** migration. Verify the same controls with the
+actual Supabase schema and provider behavior on isolated staging before
+any production rollout.

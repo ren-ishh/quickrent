@@ -11,11 +11,17 @@ This branch adds a public catalog and two customer-facing account types. Existin
 
 ## Before any hosted rollout
 
-1. Snapshot or clone the actual Supabase schema into a disposable environment. The repository does not contain the original schema. Compare columns, defaults, types, status values, grants and existing policies before applying the marketplace migrations. See [the database checks](supabase/tests/quickrent_trust_README.md). Keep existing vehicles unassigned until their shop ownership is confirmed.
+1. Snapshot or clone the actual Supabase schema into a disposable environment. The repository does not contain the original schema. The workspace reuses the existing shops table and preserves its IDs and foreign keys. Validate the schema, grants, policies, and existing triggers before applying the migrations. Existing shops stay off the new public catalog until published by their owner. See [the database checks](supabase/tests/quickrent_trust_README.md). Keep unassigned legacy vehicles unchanged until their ownership is confirmed.
 2. Set a unique FLASK_SECRET_KEY (32+ characters), an anon/publishable SUPABASE_KEY, and server-only SUPABASE_SERVICE_ROLE_KEY for trusted provisioning, legacy admin and verified payment writes. Set the correct Supabase email redirect base URL. Existing sessions without a recorded expiry must sign in again.
 3. Hosted marketplace activation is off by default. After testing the migrations, enable QUICKRENT_MARKETPLACE_ENABLED=1 on staging only. Check storefront ownership, allocation, cancellation and completed-rental reviews with separate test accounts.
 4. Verify Razorpay in test mode against staged orders and the existing payment table; reconcile previous open orders before allowing retries. Concurrent provider callbacks and refunds are separate work. Do not send emails or test payments with production credentials.
 5. On physical Android and iOS, test home-screen installation, geolocation permission, accessibility and booking sheets before production. A staging preview is not a production release.
+
+## Release hold points
+
+- Validate against an isolated schema copy, including legacy review triggers, real provider sign-in and a separate owner per shop. Local tests use synthetic rows only.
+- Reconcile the draft against current main and verify the homepage, nearby discovery and customer flows still work.
+- Before touching production database permissions, verify the server-only credentials, rehearse the rollback and deployment order, and confirm the current live app's access won't break. Never point a Preview deployment at production for this test.
 
 ## Local checks
 
