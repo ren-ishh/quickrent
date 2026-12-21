@@ -89,7 +89,7 @@ class LocalShopsTest(unittest.TestCase):
 
     def test_google_first_rich_fields_no_fake_values_or_unsafe_contacts(self):
         place = {
-            'displayName': {'text': 'Rental'},
+            'displayName': {'text': 'City Motorbike Rentals'},
             'location': {'latitude': 10, 'longitude': 20},
             'rating': 4.6,
             'userRatingCount': 29,
@@ -138,6 +138,7 @@ class LocalShopsTest(unittest.TestCase):
                 feature('Scooter shop', 'scooter_rental', 18.53),
                 feature('Scooter shop', 'scooter_rental', 18.5301),
                 feature('Repair only', 'car_repair', 18.51),
+                feature('Car Showroom', 'car_rental', 18.51),
                 feature('', 'car_rental', 18.505),
                 feature('Far', 'car_rental', 28.52),
             ]
@@ -202,7 +203,8 @@ class LocalShopsTest(unittest.TestCase):
 
     def test_optional_places_fallback_excludes_closed_shops_and_credentials(self):
         row = dict(
-            displayName={'text': 'Rental'},
+            displayName={'text': 'Rider Fleet'},
+            primaryType='car_rental',
             location={'latitude': 10, 'longitude': 20},
             id='place',
             businessStatus='OPERATIONAL',
@@ -216,3 +218,46 @@ class LocalShopsTest(unittest.TestCase):
             self.assertEqual(len(result.json['items']), 1)
             self.assertEqual(result.json['items'][0]['place_id'], 'place')
             self.assertNotIn(b'server-key', result.data)
+
+    def test_google_results_require_rental_evidence_and_correct_category(self):
+        def place(name, primary=None, types=()):
+            return dict(displayName={'text': name}, primaryType=primary, types=list(types),
+                        location={'latitude': 10, 'longitude': 20})
+
+        response = Mock()
+        response.json.return_value = {'places': [
+            place('City Motors', 'car_dealer', ('car_dealer', 'car_rental')),
+            place('Acme Car Showroom', None, ('car_rental',)),
+            place('Unnamed Results', None, ('establishment',)),
+            place('Auto Service Centre', 'car_repair', ('car_rental',)),
+            place('Bluebird', 'car_rental', ('car_rental',)),
+            place('Big Wheel Scooter Rentals'),
+            place('Roadtrip Motorbike Rentals'),
+            place('Raja Self Drive Cars'),
+        ]}
+        with patch.dict(os.environ, {'GOOGLE_MAPS_API_KEY': 'server-key'}), patch.object(
+            shops.requests, 'post', return_value=response
+        ) as provider:
+            all_rows = self.get(lat=10, lng=20).json['items']
+            self.assertEqual({row['name'] for row in all_rows},
+                             {'Bluebird', 'Big Wheel Scooter Rentals', 'Roadtrip Motorbike Rentals', 'Raja Self Drive Cars'})
+            self.assertIn('places.primaryType', provider.call_args.kwargs['headers']['X-Goog-FieldMask'])
+            scooter = self.get(lat=10, lng=20, kind='scooter').json['items']
+            self.assertEqual([(row['name'], row['kind']) for row in scooter],
+                             [('Big Wheel Scooter Rentals', 'Scooter rental')])
+            cars = self.get(lat=10, lng=20, kind='car').json['items']
+            self.assertEqual({row['name'] for row in cars}, {'Bluebird', 'Raja Self Drive Cars'})
+
+    def test_showroom_only_places_fall_back_to_typed_open_map_rentals(self):
+        response = Mock()
+        response.json.return_value = {'places': [
+            dict(displayName={'text': 'Pune Car Showroom'}, primaryType='car_dealer',
+                 location={'latitude': 18.52, 'longitude': 73.85})
+        ]}
+        rental = dict(name='Local renter', kind='Car rental', lat=18.52, lng=73.85, source='openstreetmap')
+        with patch.dict(os.environ, {'GOOGLE_MAPS_API_KEY': 'server-key'}), patch.object(
+            shops.requests, 'post', return_value=response
+        ), patch.object(shops, 'mapped_shops', return_value=[rental]) as mapped:
+            rows = self.get(lat=18.52, lng=73.85).json['items']
+            self.assertEqual([row['name'] for row in rows], ['Local renter'])
+            mapped.assert_called_once()

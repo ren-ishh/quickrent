@@ -1,4 +1,4 @@
-// Home and Explore share a single query, map and list. GPS is opt-in.
+// Explore shows the list first. The map and GPS are opt-in.
 (() => {
   const get = id => document.getElementById(id);
   const input = get('shopAreaQuery');
@@ -21,7 +21,6 @@
   const toggleMap = get('toggleMap');
   const open = get('openShops');
   const api = '/api/customer/nearby-shops';
-  const isExplore = Boolean(document.querySelector('.explore'));
   let latest, category = '', openOnly = false, optionIndex = -1, suggestTimer, hintController;
   const savedArea = 'qr.area';
   const storage = {
@@ -33,9 +32,38 @@
       } catch { /* Search works without storage. */ }
     }
   };
-  let map, pins, controller, previous, revision = 0;
+  let map, pins, mapAssets, controller, previous, revision = 0;
 
-  if (window.L) {
+  const leafletBase = 'https://unpkg.com/leaflet@1.9.4/dist/';
+  function loadMapAsset(tag, attributes) {
+    const asset = document.createElement(tag);
+    Object.assign(asset, attributes, {crossOrigin:'anonymous'});
+    return new Promise((resolve, reject) => {
+      const fail = () => { clearTimeout(timer); asset.remove(); reject(new Error('Map asset unavailable')); };
+      const timer = setTimeout(fail, 6000);
+      asset.onload = () => { clearTimeout(timer); resolve(asset); };
+      asset.onerror = fail;
+      document.head.append(asset);
+    });
+  }
+
+  async function prepareMap() {
+    if (map) return;
+    if (!mapAssets) {
+      mapAssets = Promise.allSettled([
+        loadMapAsset('link', {rel:'stylesheet', href:leafletBase+'leaflet.css'}),
+        loadMapAsset('script', {src:leafletBase+'leaflet.js'})
+      ]).then(assets => {
+        if (!assets.every(item => item.status==='fulfilled')) {
+          assets.forEach(item => item.value?.remove());
+          mapAssets = null;
+          throw new Error('Map unavailable');
+        }
+      });
+    }
+    await mapAssets;
+    const unavailable = get('mapError');
+    unavailable.hidden = true;
     map = L.map('minimap', { scrollWheelZoom:false, zoomControl:false }).setView([20.5937,78.9629], 4);
     L.control.zoom({position:'topright'}).addTo(map);
     pins = L.layerGroup().addTo(map);
@@ -44,9 +72,9 @@
     }).addTo(map);
     let loaded = false;
     tiles.on('tileload', () => { loaded = true; get('mapError').hidden = true; });
-    tiles.on('load', () => { get('mapError').hidden = loaded; });
+    tiles.on('load', () => { unavailable.hidden = loaded; });
     map.on('dragend', () => { searchMap.hidden = false; });
-  } else get('mapError').hidden = false;
+  }
 
   function element(tag, text, className) {
     const el = document.createElement(tag);
@@ -221,7 +249,7 @@
     if (order.value==='rating') visible.sort((a,b)=>(b.rating || 0)-(a.rating || 0) || (b.review_count || 0)-(a.review_count || 0));
     const active = !previous.all;
     filters.hidden = !active && !items.length;
-    toggleMap.hidden = !map || items.some(s=>s.source==='google');
+    toggleMap.hidden = items.some(s=>s.source==='google');
     if (toggleMap.hidden) showMap(false);
     order.hidden = !items.some(s=>s.rating != null);
     open.hidden = !items.some(s=>s.open_now != null);
@@ -247,10 +275,26 @@
     drawMap(visible);
     showCredit(visible);
   }
-  toggleMap.onclick = () => {
-    const reveal = grid.classList.contains('list-only');
-    showMap(reveal);
-    if (reveal) drawMap(latest.items.filter(eligible));
+  toggleMap.onclick = async () => {
+    if (!grid.classList.contains('list-only')) {
+      showMap(false);
+      return;
+    }
+    showMap(true);
+    if (map) { drawMap(latest.items.filter(eligible)); return; }
+    toggleMap.disabled = true;
+    const current = revision;
+    try {
+      await prepareMap();
+      if (latest && current===revision) {
+        map.invalidateSize({pan:false});
+        display();
+      }
+    } catch {
+      get('mapError').hidden = false;
+    } finally {
+      toggleMap.disabled = false;
+    }
   };
   order.onchange = display;
   open.onclick = () => { openOnly=!openOnly; display(); };
@@ -275,7 +319,6 @@
       notice.textContent = data.notice;
       notice.hidden = retry.hidden = false;
     }
-    showMap(Boolean(map) && (!data.items.length || !isExplore || innerWidth>=800 || params.label==='Map area'));
     display();
   }
 
@@ -325,8 +368,7 @@
     const unavailable = () => {
       if (current!==revision) return;
       done();
-      status.textContent='Location unavailable. Enter a city, choose an area below or move the map.';
-      showMap(Boolean(map));
+      status.textContent='Location unavailable. Enter a city or choose an area below.';
       suggestions.hidden=false;
       all.hidden=true;
     };
@@ -339,6 +381,7 @@
   }
   retry.onclick = () => search(previous);
   searchMap.onclick = () => {
+    if (!map) return;
     input.value='';
     search({...pointParams(map.getCenter().lat,map.getCenter().lng),label:'Map area',kind:category});
   };
@@ -421,6 +464,5 @@
   const area = new URLSearchParams(location.search).get('area') || storage.read();
   input.value=area || '';
   if (area) search({area});
-  else if (isExplore) locate();
   else if (form.hasAttribute('data-marketplace')) search({all:1});
 })();

@@ -248,7 +248,7 @@ def photon_shops(origin):
         props = row['properties']
         name = (props.get('name') or '').strip()
         kind = RENTAL_TYPES.get(props.get('osm_value'))
-        if not name or not kind or props.get('osm_key') != 'amenity':
+        if not name or not kind or props.get('osm_key') != 'amenity' or showroom_only(name):
             continue
         lng, lat = row['geometry']['coordinates'][:2]
         street = ' '.join(filter(None, [props.get('housenumber'), props.get('street')]))
@@ -276,7 +276,7 @@ def osm_shops(origin):
                 tags = item.get('tags') or {}
                 kind = RENTAL_TYPES.get(tags.get('amenity'))
                 name = (tags.get('name') or '').strip()
-                if not name or not kind or tags.get('access') in ('private', 'no'):
+                if not name or not kind or tags.get('access') in ('private', 'no') or showroom_only(name):
                     continue
                 point = item.get('center') or item
                 city = tags.get('addr:city') or tags.get('addr:town') or tags.get('addr:village')
@@ -317,6 +317,40 @@ def contacts(phone=None, website=None):
     return info
 
 
+VEHICLE_RENTAL_NAME = re.compile(
+    r'\b(?:car|auto|vehicle|scooter|motorbike|motorcycle|bike|two[ -]wheeler)s?\s+(?:rentals?|hires?|(?:for|on) rent)\b'
+    r'|\b(?:rent(?:al)?|hire)\s+(?:(?:an?|your)\s+)?(?:car|vehicle|scooter|motorbike|motorcycle|bike)s?\b'
+    r'|\bself[ -]drive\b', re.I,
+)
+RETAIL_NAME = re.compile(r'\b(?:showrooms?|dealerships?|authori[sz]ed dealers?|sales and service|sales & service)\b', re.I)
+RETAIL_TYPES = {'car_dealer', 'car_repair', 'auto_parts_store', 'bicycle_store'}
+
+
+def showroom_only(name):
+    return bool(RETAIL_NAME.search(name) and not VEHICLE_RENTAL_NAME.search(name))
+
+
+def google_rental_kind(place, name, requested_kind):
+    primary = place.get('primaryType')
+    types = set(place.get('types') or ())
+    named_rental = bool(VEHICLE_RENTAL_NAME.search(name))
+    if primary in RETAIL_TYPES or showroom_only(name):
+        return None
+    if RETAIL_TYPES & types and primary != 'car_rental' and not named_rental:
+        return None
+    if not named_rental and 'car_rental' not in types and primary != 'car_rental':
+        return None
+    # Don't relabel a car dealer/rental (or any generic hit) as a bike rental
+    # just because the user typed "bike". Google has no motorbike rental type.
+    if named_rental and re.search(r'\b(?:scooters?|mopeds?)\b', name, re.I):
+        return KINDS['scooter'] if requested_kind != 'car' else None
+    if named_rental and re.search(r'\b(?:bikes?|motorbikes?|motorcycles?|two[ -]wheelers?)\b', name, re.I):
+        return KINDS['bike'] if requested_kind not in ('car', 'scooter') else None
+    if requested_kind in ('bike', 'scooter'):
+        return None
+    return KINDS['car'] if primary == 'car_rental' or 'car_rental' in types or re.search(r'\bcars?\b', name, re.I) else 'Vehicle rental'
+
+
 def google_shops(origin, key, area='', kind=''):
     """Google Places Text Search handles rental intent beyond the car_rental category."""
     term = {'car': 'car rental', 'bike': 'motorbike rental', 'scooter': 'scooter rental'}.get(
@@ -329,6 +363,8 @@ def google_shops(origin, key, area='', kind=''):
         'formattedAddress',
         'location',
         'businessStatus',
+        'primaryType',
+        'types',
         'rating',
         'userRatingCount',
         'currentOpeningHours.openNow',
@@ -354,10 +390,13 @@ def google_shops(origin, key, area='', kind=''):
         point = place.get('location') or {}
         if not name or place.get('businessStatus', 'OPERATIONAL') != 'OPERATIONAL':
             continue
+        rental_kind = google_rental_kind(place, name, kind)
+        if not rental_kind:
+            continue
         shops.append(
             dict(
                 name=name,
-                kind=KINDS.get(kind, 'Vehicle rental'),
+                kind=rental_kind,
                 address=place.get('formattedAddress', ''),
                 lat=point.get('latitude'),
                 lng=point.get('longitude'),

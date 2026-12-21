@@ -7,8 +7,6 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
   <script>(function(){try{document.documentElement.classList.toggle('dark',localStorage.getItem('qr-theme')==='dark');}catch(e){}})();</script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -277,7 +275,6 @@
   html.dark .map-error { background:#161616; color:#bbb; }
   html.dark .empty-cta { color:#f4f4f4; }
 </style>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/discovery.css') }}">
   {% include 'components/pwa_head.html' %}
 </head>
 <body>
@@ -518,7 +515,6 @@
 })();
 </script>
 
-<script src="/static/js/discovery.js" defer></script>
   <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
 </body>
 </html>

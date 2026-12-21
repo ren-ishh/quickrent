@@ -10,8 +10,6 @@ from time import time
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from config import SUPABASE_URL, SUPABASE_KEY, SUPABASE_SERVICE_ROLE_KEY, FLASK_SECRET_KEY, PRODUCTION, MARKETPLACE_ENABLED, SENDGRID_API_KEY, SENDGRID_FROM_EMAIL
 from functools import wraps
-from sendgrid import SendGridAPIClient
-from sendgrid.helpers.mail import Mail
 import os, random, string
 import local_shops
 from release_checks import production_ready
@@ -169,6 +167,9 @@ def customer_login_required(f):
 def send_email(to_email, subject, html_content):
     try:
         if not SENDGRID_API_KEY: return
+        from sendgrid import SendGridAPIClient
+        from sendgrid.helpers.mail import Mail
+
         sg  = SendGridAPIClient(SENDGRID_API_KEY)
         msg = Mail(
             from_email=SENDGRID_FROM_EMAIL,
