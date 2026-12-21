@@ -1,0 +1,96 @@
+{
+  "release": "2026-12-16.0",
+  "dataset": "Overture Maps Places · Meta",
+  "license": "CDLA-Permissive-2.0",
+  "shops": [
+    {
+      "id": "6be728ac-745f-4f0e-b99f-d290aaa4fbc3",
+      "name": "Angrej Tour & Travels",
+      "address": "Sugar Mil Chowk, near Phagwara, near Union Bank, Phagwara, Punjab",
+      "kind": "Car rental",
+      "lat": 31.222837,
+      "lng": 75.767632
+    },
+    {
+      "id": "37f10ec1-2cc0-4995-9b0c-46247e1b7d2f",
+      "name": "GHAG Wedding Cars",
+      "address": "opp. Hotel Cabana, Phagwara, Punjab",
+      "kind": "Wedding car rental",
+      "lat": 31.250029,
+      "lng": 75.72747,
+      "phone": "+919779734116"
+    },
+    {
+      "id": "651ce319-1c69-49c0-a8a7-7d770b89b70a",
+      "name": "Hothi Wedding Cars",
+      "address": "Gurdwara Service Rd E, opposite Gurudwara Shaheedan, Jalandhar, Punjab",
+      "kind": "Wedding car rental",
+      "lat": 31.418753,
+      "lng": 75.616104,
+      "phone": "+919872396764"
+    },
+    {
+      "id": "96de93a9-2c16-433b-91c5-44ae3992d051",
+      "name": "MD Luxury wedding Cars",
+      "address": "OPP HAWALI JALANDHAR, Jalandhar, Punjab",
+      "kind": "Wedding car rental",
+      "lat": 31.343348,
+      "lng": 75.555069,
+      "phone": "+919915657081"
+    },
+    {
+      "id": "222e07e6-897c-4892-83a0-d651566f7610",
+      "name": "ModernCar Rentals & Tyre Service",
+      "address": "Nurmal road, Phillaur, Punjab",
+      "kind": "Car rental",
+      "lat": 31.083815,
+      "lng": 75.604233,
+      "phone": "+919815701519"
+    },
+    {
+      "id": "ab3d21a4-0546-4ea7-8581-81d5fef615fa",
+      "name": "Punjab Wedding Cars",
+      "address": "Jalandhar Cantt - Jandiala Rd, Jalandhar-I, Punjab",
+      "kind": "Wedding car rental",
+      "lat": 31.250187,
+      "lng": 75.61467,
+      "phone": "+918146063555",
+      "website": "https://www.punjabweddingcars.in/"
+    },
+    {
+      "id": "83ef5025-9064-43c7-ad6f-b5397c52ca5b",
+      "name": "Ramgarhia Tour & Travel",
+      "address": "satnampura, Phagwara, Punjab",
+      "kind": "Car rental",
+      "lat": 31.22415,
+      "lng": 75.752808,
+      "phone": "+918837688115"
+    },
+    {
+      "id": "0c89bc99-e556-4cf6-817b-d919abcb38e2",
+      "name": "Royal Drives Car Rental",
+      "address": "Law Gate, LPU, Phagwara, Punjab",
+      "kind": "Car rental",
+      "area": "Law Gate, Phagwara",
+      "phone": "+919888438806"
+    },
+    {
+      "id": "2e2bd811-d492-439c-95f2-cea7c565a8e5",
+      "name": "Sidhu Limos Wedding Car Point",
+      "address": "Shop no.4, Amritsar Bye Passroad, near CJS school, Jalandhar, Punjab",
+      "kind": "Wedding car rental",
+      "lat": 31.370827,
+      "lng": 75.552155,
+      "phone": "+918837758089"
+    },
+    {
+      "id": "2c45d38c-7a65-434e-9464-1d9105117605",
+      "name": "Vacation car rentals",
+      "address": "khalwara gate , near sheetla mata mandir, Phagwara, Punjab",
+      "kind": "Car rental",
+      "lat": 31.22608,
+      "lng": 75.777428,
+      "phone": "+917652969001"
+    }
+  ]
+}

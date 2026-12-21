@@ -572,7 +572,7 @@ def customer_dashboard():
     except Exception as e:
         return render_template('customer/dashboard.html', active_bookings=[], past_bookings=[], total_spent=0, total_bookings=0, current_page='home')
 
-@app.get('/api/customer/nearby-shops')
+@app.route('/api/customer/nearby-shops', methods=['GET', 'POST'])
 def customer_nearby_shops():
     response = app.make_response(local_shops.search())
     response.headers['Cache-Control'] = 'private, no-store'

@@ -12,6 +12,17 @@
   const notice = get('shopNotice');
   const suggestions = document.querySelector('.shop-suggestions');
 
+  const grid = document.querySelector('.discover-grid');
+  const form = get('shopSearch');
+  const filters = get('shopFilters');
+  const locationButton = get('findNearbyShops');
+  const options = get('areaOptions');
+  const order = get('shopOrder');
+  const toggleMap = get('toggleMap');
+  const open = get('openShops');
+  const api = '/api/customer/nearby-shops';
+  const isExplore = Boolean(document.querySelector('.explore'));
+  let latest, category = '', openOnly = false, optionIndex = -1, suggestTimer, hintController;
   const savedArea = 'qr.area';
   const storage = {
     read() { try { return sessionStorage.getItem(savedArea); } catch { return null; } },
@@ -43,32 +54,85 @@
     el.textContent = text;
     return el;
   }
+  function symbol(name) {
+    const paths = {
+      directions:'M12 2 22 12 12 22 2 12Z M8 15v-4h8m-3-3 3 3-3 3',
+      call:'M5 3h4l2 5-3 2a14 14 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2Z',
+      website:'M13 4h7v7m0-7L9 15m1-10H4v15h15v-6',
+      map:'m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16',
+      place:'M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z'
+    };
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    for (const [key,value] of Object.entries({width:16,height:16,viewBox:'0 0 24 24',fill:'none',
+      stroke:'currentColor','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':true})) svg.setAttribute(key,value);
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', paths[name]);
+    svg.append(path);
+    return svg;
+  }
+
+  function link(title, url, icon, shop) {
+    const anchor = element('a', title);
+    anchor.href = url;
+    if (icon) anchor.prepend(symbol(icon));
+    if (shop) anchor.setAttribute('aria-label', title + ' · ' + shop.name);
+    if (anchor.protocol === 'https:' || anchor.protocol === 'http:') {
+      if (anchor.origin !== location.origin) {
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+      }
+    }
+    return anchor;
+  }
+
+  function canPin(shop) {
+    return map && shop.source !== 'google' && Number.isFinite(shop.lat) && Number.isFinite(shop.lng);
+  }
+
+  function showMap(visible) {
+    grid.classList.toggle('list-only', !visible);
+    toggleMap.setAttribute('aria-expanded', String(visible));
+    toggleMap.replaceChildren(symbol('map'), visible ? 'Hide map' : 'Map');
+    if (visible) map?.invalidateSize({pan:false});
+  }
+
   function renderShop(shop, index) {
     const row = element('article', '', 'shop-row');
     const bookable = shop.source === 'quickrent' && shop.url;
-    const mapped = map && shop.source !== 'google';
-    const label = element(mapped ? 'button' : 'div', (index+1) + '. ' + shop.name, 'shop-title');
-    const distance = shop.distance_km == null ? '' : ' · ' + shop.distance_km.toFixed(1) + ' km';
-    label.append(element('small', (bookable ? 'QuickRent · ' + shop.city : shop.kind) + distance));
-    if (shop.address) label.append(element('small', shop.address));
-    const contact = element('div', '', 'shop-contact');
-    if (bookable) {
-      const vehicles = element('a', 'View vehicles');
-      vehicles.href = shop.url;
-      vehicles.setAttribute('aria-label', 'View vehicles at ' + shop.name);
-      contact.append(vehicles);
+    const title = element(canPin(shop) ? 'button' : 'div', shop.name, 'shop-title');
+    if (canPin(shop)) title.prepend(element('span',String(index+1),'pin-number'));
+    const heading = element('div', '', 'shop-name-line');
+    heading.append(title);
+    if (shop.distance_km != null) {
+      const km = shop.distance_km;
+      heading.append(element('span', km < 1 ? Math.round(km*1000) + ' m' : km.toFixed(1) + ' km', 'shop-distance'));
     }
-    const directions = element('a', 'Directions');
-    directions.target = '_blank';
-    directions.rel = 'noopener noreferrer';
-    const target = new URLSearchParams({api:'1', destination:shop.lat + ',' + shop.lng});
+    if (shop.area) row.append(element('p','Listed in ' + shop.area + ' · Exact pin unavailable','shop-area-label'));
+    row.append(heading);
+    const details = element('p','', 'shop-info');
+    if (shop.rating != null) {
+      const count = shop.review_count ? ' (' + Number(shop.review_count).toLocaleString() + ')' : '';
+      details.append(element('span', '★ ' + Number(shop.rating).toFixed(1) + count, 'shop-rating'), ' · ');
+    }
+    details.append(bookable ? 'QuickRent · ' + shop.city : shop.kind);
+    if (shop.open_now != null) details.append(shop.open_now ? ' · Open now' : ' · Closed');
+    row.append(details);
+    if (shop.address) row.append(element('p',shop.address,'shop-address'));
+    if (shop.source === 'google') {
+      row.append(element('p', ['Google Maps', ...(shop.attributions || [])].join(' · '), 'shop-source'));
+    }
+    const contact = element('div', '', 'shop-contact');
+    if (bookable) contact.append(link('View vehicles', shop.url, null, shop));
+    const destination = shop.area ? shop.name + ', ' + shop.address : shop.lat + ',' + shop.lng;
+    const target = new URLSearchParams({api:'1',destination});
     if (shop.place_id) target.set('destination_place_id', shop.place_id);
-    directions.href = 'https://www.google.com/maps/dir/?' + target;
-    directions.setAttribute('aria-label', 'Directions to ' + shop.name);
-    contact.append(directions);
-    row.append(label, contact);
+    contact.append(link('Directions', 'https://www.google.com/maps/dir/?' + target, 'directions', shop));
+    if (/^\+?\d{7,15}$/.test(shop.phone || '')) contact.append(link('Call', 'tel:' + shop.phone, 'call', shop));
+    if (/^https?:\/\//i.test(shop.website || '')) contact.append(link('Website', shop.website, 'website', shop));
+    row.append(contact);
     results.append(row);
-    if (!mapped) return;
+    if (!canPin(shop)) return;
     const marker = L.marker([shop.lat, shop.lng], {
       title:shop.name, alt:shop.name, icon:L.divIcon({className:'shop-pin', html:String(index+1), iconSize:[30,30]})
     }).addTo(pins);
@@ -77,127 +141,285 @@
       get('minimap').querySelector('.focused')?.classList.remove('focused');
       row.classList.add('selected');
       marker.getElement()?.classList.add('focused');
-      if (!fromPin) map.setView(marker.getLatLng(), 15);
+      if (!fromPin) {
+        showMap(true);
+        map.setView(marker.getLatLng(), 16);
+        marker.bindPopup(element('strong',shop.name)).openPopup();
+      }
       (fromPin ? row : get('minimap')).scrollIntoView({block:'nearest'});
     }
     marker.on('click', () => select(true));
-    label.onclick = () => select(false);
+    title.onclick = () => select(false);
   }
 
   function reset(message) {
     controller?.abort();
     revision++;
+    closeHints();
+    latest = null;
     results.replaceChildren();
     pins?.clearLayers();
     retry.hidden = searchMap.hidden = more.hidden = credit.hidden = notice.hidden = true;
+    order.hidden = open.hidden = filters.hidden = true;
     status.textContent = message;
+    status.parentElement.setAttribute('aria-busy', 'true');
   }
-  function searchPoint(lat, lng) {
-    input.value = '';
-    search({lat:lat.toFixed(3), lng:lng.toFixed(3)});
+  function done() {
+    status.parentElement.removeAttribute('aria-busy');
   }
   function showSuggestions(cities) {
     suggestions.replaceChildren();
-    const choices = new Set([...cities, 'Bengaluru', 'Chennai', 'Pune', 'Kochi', 'Mumbai', 'Hyderabad', 'Delhi']);
-    for (const city of [...choices].slice(0, 12)) {
-      const button = element('button', city);
+    const choices = new Set([...cities,'Law Gate','Bengaluru','Chennai','Pune','Kochi','Mumbai','Hyderabad','Delhi']);
+    for (const city of [...choices].slice(0,12)) {
+      const button = element('button',city);
       button.type = 'button';
-      button.setAttribute('aria-pressed', String(input.value.trim().toLowerCase() === city.toLowerCase()));
-      button.onclick = () => { input.value = city; search({area:city}); };
+      button.onclick = () => { input.value=city; search({area:city}); };
       suggestions.append(button);
     }
   }
 
+  function mapLink(params) {
+    more.hidden = Boolean(params.all);
+    const place = params.area ? (latest?.label || params.area) : params.lat + ',' + params.lng;
+    const term = ({car:'car',bike:'motorbike',scooter:'scooter'})[category] || 'vehicle';
+    more.href = 'https://www.google.com/maps/search/?' + new URLSearchParams({
+      api:'1',query:term + ' rental shops near ' + place
+    });
+  }
+  function eligible(item) {
+    if (openOnly && item.open_now !== true) return false;
+    if (!category || item.source === 'quickrent') return true;
+    const types = {car:/\b(car|auto|suv|self[ -]drive)\b/i,bike:/bike|motorcycle|two[ -]wheeler|scoot/i,scooter:/scoot/i};
+    return types[category].test(item.kind + ' ' + item.name);
+  }
+  function showCredit(items) {
+    const sources = new Set(items.map(s=>s.source));
+    credit.replaceChildren();
+    if (sources.has('openstreetmap')) credit.append(link('© OpenStreetMap contributors','https://www.openstreetmap.org/copyright'));
+    if (sources.has('overture')) {
+      if (credit.childNodes.length) credit.append(' · ');
+      credit.append(link('Overture Maps / Meta','/static/data/SOURCES.md'),' · ',
+                    link('CDLA 2.0','/static/data/CDLA-Permissive-2.0.txt'));
+    }
+    if (credit.childNodes.length) credit.append('. Distances are approximate. Contact shops to confirm availability.');
+    credit.hidden = !credit.childNodes.length;
+  }
+  function drawMap(items) {
+    if (!map || grid.classList.contains('list-only')) return;
+    const points = items.filter(canPin).map(s=>[s.lat,s.lng]);
+    const {center} = latest;
+    if (center) points.push([center.lat,center.lng]);
+    if (points.length) map.fitBounds(points, {maxZoom:points.length>1 ? 14:11, padding:[32,32], animate:false});
+    else map.setView([20.5937,78.9629],4,{animate:false});
+  }
+
+  function display() {
+    const {center,items,label,radius_km} = latest;
+    results.replaceChildren();
+    pins?.clearLayers();
+    const visible = items.filter(eligible);
+    if (order.value==='rating') visible.sort((a,b)=>(b.rating || 0)-(a.rating || 0) || (b.review_count || 0)-(a.review_count || 0));
+    const active = !previous.all;
+    filters.hidden = !active && !items.length;
+    toggleMap.hidden = !map || items.some(s=>s.source==='google');
+    if (toggleMap.hidden) showMap(false);
+    order.hidden = !items.some(s=>s.rating != null);
+    open.hidden = !items.some(s=>s.open_now != null);
+    open.setAttribute('aria-pressed',String(openOnly));
+    for (const button of filters.querySelectorAll('[data-kind]')) {
+      button.setAttribute('aria-pressed',String(category===button.dataset.kind));
+    }
+    mapLink(previous);
+    const count = visible.length;
+    if (!active && !count) status.textContent='Search an area or use your location to find rental shops.';
+    else {
+      const categoryName = ({car:'car',bike:'bike',scooter:'scooter'})[category] || '';
+      const summary = [(count || 'No'), categoryName, count === 1 ? 'rental shop' : 'rental shops',
+                        radius_km ? 'within ' + radius_km + ' km' : ''].filter(Boolean).join(' ');
+      status.replaceChildren(element('strong',label),summary);
+    }
+    if (!count && active) {
+      const suggestion = items.length ? 'Change the filters to see more results.' : 'Try a nearby area or check Google Maps.';
+      results.append(element('p',suggestion,'shop-info'));
+    }
+    if (map && center) L.circleMarker(center,{radius:6,color:'white',fillColor:'#555',fillOpacity:1}).addTo(pins);
+    visible.forEach(renderShop);
+    drawMap(visible);
+    showCredit(visible);
+  }
+  toggleMap.onclick = () => {
+    const reveal = grid.classList.contains('list-only');
+    showMap(reveal);
+    if (reveal) drawMap(latest.items.filter(eligible));
+  };
+  order.onchange = display;
+  open.onclick = () => { openOnly=!openOnly; display(); };
+  filters.querySelectorAll('[data-kind]').forEach(button => {
+    button.onclick = () => {
+      category = button.dataset.kind;
+      if (latest.items.some(s=>s.source==='google')) search({...previous,kind:category});
+      else display();
+    };
+  });
+
   function showResults(data, params) {
-    const {center, items, radius_km, label, cities} = data;
+    latest=data;
     storage.save(params.area);
-    showSuggestions(cities);
-    const range = radius_km ? ' within ' + radius_km + ' km' : '';
-    status.textContent = params.all && !items.length
-      ? 'Search an area or use your location to find rental shops.'
-      : label + ' · ' + (items.length || 'No') + ' rental shop' + (items.length === 1 ? '' : 's') + range;
+    suggestions.hidden = !params.all;
+    showSuggestions(data.cities);
+    category=data.kind || '';
+    openOnly=false;
+    order.value='nearest';
     if (data.notice) {
       notice.textContent = data.notice;
       notice.hidden = retry.hidden = false;
     }
-    more.hidden = params.all || (items.length > 0 && !data.notice);
-    if (map) {
-      const points = items.filter(s => s.source !== 'google').map(s => [s.lat, s.lng]);
-      if (center) {
-        points.push([center.lat, center.lng]);
-        L.circleMarker(center, {radius:6, color:'white', fillColor:'#555', fillOpacity:1}).addTo(pins);
-      }
-      if (points.length) map.fitBounds(points, {maxZoom:points.length > 1 ? 14 : 11, padding:[32,32], animate:false});
-      else map.setView([20.5937,78.9629], 4, {animate:false});
-    }
-    items.forEach(renderShop);
-    const local = items.find(shop => shop.source !== 'quickrent');
-    if (local) {
-      credit.hidden = false;
-      credit.textContent = 'Local listings from ';
-      const source = element('a', local.source === 'google' ? 'Google Maps' : '© OpenStreetMap contributors');
-      source.href = local.source === 'google' ? 'https://maps.google.com/' : 'https://www.openstreetmap.org/copyright';
-      credit.append(source);
-    }
+    showMap(Boolean(map) && (!data.items.length || !isExplore || innerWidth>=800 || params.label==='Map area'));
+    display();
   }
 
+  function pointParams(lat, lng) {
+    return {lat:lat.toFixed(4),lng:lng.toFixed(4)};
+  }
   async function search(params) {
-    reset('Looking for rental shops…');
+    reset('Finding rental shops…');
     const current = revision;
     controller = new AbortController();
     const active = controller;
     const timer = setTimeout(() => active.abort(), 26000);
     previous = params;
     all.hidden = Boolean(params.all);
-    if (!params.all) {
-      const place = params.area || params.lat + ',' + params.lng;
-      more.href = 'https://www.google.com/maps/search/?' + new URLSearchParams({
-        api:'1', query:'vehicle rental shops near ' + place
-      });
-    }
+    category = params.kind || '';
+    mapLink(params);
+    const encoded = new URLSearchParams(params);
     try {
-      const response = await fetch('/api/customer/nearby-shops?' + new URLSearchParams(params),
-                                   {signal:controller.signal, cache:'no-store'});
+      const byPoint = Boolean(params.lat);
+      const response = await fetch(byPoint ? api : api+'?'+encoded, {
+        signal:active.signal,cache:'no-store',method:byPoint?'POST':'GET',body:byPoint?encoded:undefined
+      });
       const data = await response.json();
       if (current !== revision) return;
+      if (data.needs_location) return locate(data.kind);
       if (!response.ok || !data.success) {
         status.textContent = data.error || 'Search unavailable.';
         retry.hidden = response.status < 500;
-        more.hidden = Boolean(params.all);
+        suggestions.hidden=false;
         return;
       }
-      showResults(data, params);
+      showResults(data,params);
     } catch {
       if (current === revision) {
         status.textContent = 'Could not load shops. Check your connection and retry.';
         retry.hidden = false;
-        more.hidden = Boolean(params.all);
       }
-    } finally { clearTimeout(timer); }
+    } finally {
+      clearTimeout(timer);
+      if (current===revision) done();
+    }
+  }
+
+  function locate(kind='') {
+    reset('Finding your location…');
+    const current = revision;
+    const unavailable = () => {
+      if (current!==revision) return;
+      done();
+      status.textContent='Location unavailable. Enter a city, choose an area below or move the map.';
+      showMap(Boolean(map));
+      suggestions.hidden=false;
+      all.hidden=true;
+    };
+    if (!navigator.geolocation) return unavailable();
+    navigator.geolocation.getCurrentPosition(pos => {
+      if (current !== revision) return;
+      input.value='';
+      search({...pointParams(pos.coords.latitude,pos.coords.longitude),label:'Your location',kind});
+    },unavailable,{enableHighAccuracy:true,timeout:10000,maximumAge:0});
   }
   retry.onclick = () => search(previous);
-  searchMap.onclick = () => searchPoint(map.getCenter().lat, map.getCenter().lng);
-  get('shopSearch').onsubmit = event => {
+  searchMap.onclick = () => {
+    input.value='';
+    search({...pointParams(map.getCenter().lat,map.getCenter().lng),label:'Map area',kind:category});
+  };
+  locationButton.onclick = () => locate();
+  all.onclick = () => {input.value=''; search({all:1});};
+
+  function closeHints() {
+    clearTimeout(suggestTimer);
+    hintController?.abort();
+    optionIndex=-1;
+    options.hidden=true;
+    input.removeAttribute('aria-activedescendant');
+    input.setAttribute('aria-expanded','false');
+  }
+  function useHint(item) {
+    input.value=item.label;
+    input.blur();
+    search({...pointParams(item.lat,item.lng),area:item.label,label:item.label,kind:item.kind});
+  }
+  function showHints(items) {
+    options.replaceChildren();
+    optionIndex=-1;
+    items.forEach((item,i)=>{
+      const entry=element('div',item.label);
+      entry.prepend(symbol('place'));
+      entry.id='shop-option-'+i;
+      entry.setAttribute('role','option');
+      entry.onclick=()=>useHint(item);
+      options.append(entry);
+    });
+    input.setAttribute('aria-expanded',String(items.length>0));
+    options.hidden=!items.length;
+  }
+  input.addEventListener('input',()=>{
+    closeHints();
+    // A manual search always supersedes a pending permission prompt or request.
+    if (!latest) {
+      revision++;
+      controller?.abort();
+      done();
+      status.textContent='Search an area or use your location.';
+    }
+    const query=input.value.trim();
+    if (query.length<3) return;
+    suggestTimer=setTimeout(async()=>{
+      const pending=new AbortController();
+      hintController=pending;
+      try {
+        const res=await fetch(api+'?'+new URLSearchParams({area:query,suggest:1}),{signal:pending.signal});
+        const data=await res.json();
+        if (res.ok && !pending.signal.aborted && input.value.trim()===query) showHints(data.items);
+      } catch { /* Submitting the form still works. */ }
+    },350);
+  });
+  input.addEventListener('keydown',event=>{
+    if (event.key==='Escape') return closeHints();
+    if (options.hidden || !['ArrowDown','ArrowUp','Enter'].includes(event.key)) return;
+    if (event.key==='Enter') {
+      if (optionIndex>=0) {
+        event.preventDefault();
+        options.children[optionIndex].click();
+      }
+      return;
+    }
+    event.preventDefault();
+    optionIndex = (optionIndex + (event.key==='ArrowDown'?1:-1) + options.children.length) % options.children.length;
+    Array.from(options.children).forEach((item,i)=>item.setAttribute('aria-selected',String(i===optionIndex)));
+    input.setAttribute('aria-activedescendant',options.children[optionIndex].id);
+    options.children[optionIndex].scrollIntoView({block:'nearest'});
+  });
+  document.addEventListener('pointerdown',event=>{ if(!event.target.closest('.shop-query')) closeHints(); });
+  input.addEventListener('blur',()=>setTimeout(closeHints,200));
+  form.onsubmit = event => {
     event.preventDefault();
     if (input.value.trim().length < 2) { input.focus(); return; }
     input.blur();
     search({area:input.value.trim()});
   };
-  all.onclick = () => { input.value = ''; search({all:1}); };
-  get('findNearbyShops').onclick = () => {
-    reset('Finding your location…');
-    const current = revision;
-    const unavailable = () => {
-      if (current === revision) status.textContent = 'Location unavailable. Enter a city or move the map instead.';
-    };
-    if (!navigator.geolocation) return unavailable();
-    navigator.geolocation.getCurrentPosition(pos => {
-      if (current === revision) searchPoint(pos.coords.latitude, pos.coords.longitude);
-    }, unavailable, {timeout:9000, maximumAge:120000});
-  };
   showSuggestions([]);
   const area = new URLSearchParams(location.search).get('area') || storage.read();
-  input.value = area || '';
+  input.value=area || '';
   if (area) search({area});
-  else if (get('shopSearch').hasAttribute('data-marketplace')) search({all:1});
+  else if (isExplore) locate();
+  else if (form.hasAttribute('data-marketplace')) search({all:1});
 })();
