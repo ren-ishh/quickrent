@@ -1,4 +1,4 @@
-// Explore shows the list first. The map and GPS are opt-in.
+// Explore shows the list first. Home opens the map as the section comes into view. GPS stays opt-in.
 (() => {
   const get = id => document.getElementById(id);
   const input = get('shopAreaQuery');
@@ -13,6 +13,8 @@
   const suggestions = document.querySelector('.shop-suggestions');
 
   const grid = document.querySelector('.discover-grid');
+  const homeDiscovery = grid.closest('[data-home-discovery]');
+  let autoOpenHomeMap = Boolean(homeDiscovery);
   const form = get('shopSearch');
   const filters = get('shopFilters');
   const locationButton = get('findNearbyShops');
@@ -248,7 +250,7 @@
     const visible = items.filter(eligible);
     if (order.value==='rating') visible.sort((a,b)=>(b.rating || 0)-(a.rating || 0) || (b.review_count || 0)-(a.review_count || 0));
     const active = !previous.all;
-    filters.hidden = !active && !items.length;
+    filters.hidden = !homeDiscovery && !active && !items.length;
     toggleMap.hidden = items.some(s=>s.source==='google');
     if (toggleMap.hidden) showMap(false);
     order.hidden = !items.some(s=>s.rating != null);
@@ -275,8 +277,8 @@
     drawMap(visible);
     showCredit(visible);
   }
-  toggleMap.onclick = async () => {
-    if (!grid.classList.contains('list-only')) {
+  async function setMapVisible(visible) {
+    if (!visible) {
       showMap(false);
       return;
     }
@@ -295,6 +297,10 @@
     } finally {
       toggleMap.disabled = false;
     }
+  }
+  toggleMap.onclick = () => {
+    autoOpenHomeMap = false;
+    void setMapVisible(grid.classList.contains('list-only'));
   };
   order.onchange = display;
   open.onclick = () => { openOnly=!openOnly; display(); };
@@ -320,6 +326,10 @@
       notice.hidden = retry.hidden = false;
     }
     display();
+    if (autoOpenHomeMap && !toggleMap.hidden) {
+      autoOpenHomeMap = false;
+      void setMapVisible(true);
+    }
   }
 
   function pointParams(lat, lng) {
@@ -463,6 +473,17 @@
   showSuggestions([]);
   const area = new URLSearchParams(location.search).get('area') || storage.read();
   input.value=area || '';
-  if (area) search({area});
-  else if (form.hasAttribute('data-marketplace')) search({all:1});
+  function start() {
+    if (revision) return; // don't replace a search the user already started
+    if (area) search({area});
+    else if (homeDiscovery || form.hasAttribute('data-marketplace')) search({all:1});
+  }
+  if (homeDiscovery && typeof IntersectionObserver === 'function') {
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      start();
+    }, {rootMargin:'100px 0px'});
+    observer.observe(homeDiscovery);
+  } else start();
 })();

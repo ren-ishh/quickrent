@@ -277,6 +277,7 @@
   html.dark .empty-cta { color:#f4f4f4; }
 </style>
   {% include 'components/pwa_head.html' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/discovery.css') }}">
 </head>
 <body>
 
@@ -407,7 +408,7 @@
     </a>
   </div>
 
-  {% include 'customer/shop_search.html' %}
+  {% with home_discovery=true %}{% include 'customer/shop_search.html' %}{% endwith %}
 
   <!-- ── ACTIVE RENTALS ── -->
   {% if active_bookings %}
@@ -516,6 +517,7 @@
 })();
 </script>
 
+  <script src="{{ url_for('static', filename='js/discovery.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
 </body>
 </html>
