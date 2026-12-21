@@ -14,6 +14,7 @@ from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail
 import os, random, string
 import local_shops
+from release_checks import production_ready
 from datetime import datetime
 from werkzeug.utils import secure_filename
 
@@ -56,6 +57,13 @@ def user_database():
 def public_database():
     # Public browsing always uses the anonymous projection, even when a server key exists.
     return new_supabase()
+
+@app.get('/health')
+def health():
+    ready = os.getenv('VERCEL_ENV') == 'production' and production_ready()
+    return jsonify(ready=ready, commit=os.getenv('VERCEL_GIT_COMMIT_SHA'),
+                   workspace=app.config['MARKETPLACE_ENABLED']), 200 if ready else 503, {'Cache-Control':'no-store'}
+
 
 @app.get('/sw.js')
 def service_worker():
@@ -761,7 +769,10 @@ def customer_vehicles():
         rows = query.execute().data or []
         managed_shops = {row['shop_id'] for row in rows if row.get('shop_id')}
         if managed_shops:
-            published = db.table('marketplace_shops').select('id').in_('id', list(managed_shops)).eq('is_published', True).execute().data or []
+            # Only the verified legacy fleet is available while upgrading the schema.
+            table, visible = (('marketplace_shops', 'is_published') if app.config['MARKETPLACE_ENABLED']
+                              else ('shops', 'is_verified'))
+            published = db.table(table).select('id').in_('id', list(managed_shops)).eq(visible, True).execute().data or []
             visible_shops = {str(shop['id']) for shop in published}
             rows = [row for row in rows if not row.get('shop_id') or str(row['shop_id']) in visible_shops]
         customer_fields = {'id', 'name', 'type', 'status', 'daily_rate', 'brand', 'year', 'fuel',
@@ -1021,6 +1032,8 @@ def customer_create_booking():
             duration_minutes = None
 
         if vehicle.data[0].get('shop_id'):
+            if not app.config['MARKETPLACE_ENABLED']:
+                return jsonify(success=False, error='Shop bookings are being updated. Please retry shortly.'), 503
             if not session.get('access_token'):
                 return jsonify({'success': False, 'error': 'Sign in again to book this vehicle.'}), 401
             if pickup_lat is None:

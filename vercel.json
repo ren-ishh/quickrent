@@ -1,5 +1,5 @@
 {
   "framework": "flask",
-  "buildCommand": "pip install -r requirements.txt",
+  "buildCommand": "pip install -r requirements.txt && python release_checks.py",
   "installCommand": "pip install -r requirements.txt"
 }
