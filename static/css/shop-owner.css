@@ -1,0 +1,49 @@
+.owner-workspace {
+  --owner-type: -apple-system, "SF Pro Display", "Helvetica Neue", Inter, sans-serif;
+  font-family: var(--owner-type);
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+.owner-workspace .owner-topbar { position: sticky; inset-block-start: 0; z-index: 20; padding-top: env(safe-area-inset-top, 0px); }
+.owner-workspace .market-skip { z-index: 80; }
+.owner-workspace [id] { scroll-margin-top: calc(78px + env(safe-area-inset-top, 0px)); }
+.owner-workspace .owner-topbar form { margin: 0; }
+.owner-signout {
+  min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border,#e5e5e5);
+  background: var(--bg-page,#f5f5f5); color: var(--text-primary,#111); font: 700 .83rem var(--owner-type); cursor: pointer;
+}
+.owner-hero {
+  margin-block: .8rem 1.5rem; padding: clamp(1rem, 4.5vw, 2rem); color: #fff;
+  border-radius: 0 0 28px 28px; box-shadow: 0 12px 30px #0002;
+  background: radial-gradient(ellipse at 87% -15%, #ffffff20, transparent 65%), linear-gradient(115deg,#111,#262626);
+  overflow-wrap: anywhere;
+}
+.owner-workspace .owner-kicker { color: #c6c6c6; text-transform: uppercase; font-size: .74rem; font-weight: 750; letter-spacing: .08em; }
+.owner-hero h1 { font-size: clamp(1.9rem, 7vw, 2.65rem); font-weight: 820; letter-spacing: -.055em; line-height: 1.07; margin-block: .25rem .5rem; }
+.owner-hero p:not(.owner-kicker) { color: #dedede; }
+.owner-workspace .owner-primary { display: inline-flex; gap: .5rem; align-items: center; min-height: 44px; margin-top: .85rem; border-radius: 999px; padding: 0 14px; background: #fff; color: #111; text-decoration: none; font-size: .85rem; font-weight: 750; }
+.owner-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .45rem; margin: .9rem 0 0; }
+.owner-stats div { display: flex; flex-direction: column-reverse; border-radius: 14px; background: #ffffff12; border: 1px solid #ffffff22; padding: .5rem .6rem; }
+.owner-stats dt { color: #d3d3d3; font-weight: 650; font-size: .72rem; }
+.owner-stats dd { margin: 0; font-size: clamp(1.15rem,5vw,1.65rem); font-weight: 800; }
+.owner-tools { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap: .65rem; margin-top: .65rem; }
+.owner-tools a { display: flex; align-items: center; gap: .55rem; padding: .65rem; text-decoration: none; min-height: 66px; }
+.owner-tools a:hover { border-color: currentColor; }
+.owner-tools strong, .owner-tools small { display: block; line-height: 1.2; overflow-wrap: anywhere; }
+.owner-tools small { margin-top: .2rem; color: var(--text-secondary,#585858); }
+.owner-tool-icon { display: grid; place-items: center; background: var(--bg-page,#f5f5f5); border-radius: 11px; width: 36px; height: 36px; flex: 0 0 36px; }
+.owner-primary svg,.owner-tool-icon svg,.owner-dock svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.owner-workspace .owner-payment-total { margin-block: .5rem; }
+.owner-dock {
+  position: fixed; z-index: 55; inset: auto 50% calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  display: flex; align-items: stretch; width: min(420px, calc(100% - 24px)); min-height: 64px; padding: 5px 8px; border-radius: 999px;
+  color: #555; background: rgba(255,255,255,.93); border: 1px solid #0002; box-shadow: 0 8px 30px #0003;
+  backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+.owner-dock a { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 999px; padding: 5px 1px; font-size: .68rem; font-weight: 750; text-decoration: none; }
+.owner-dock a[aria-current], .owner-dock a:hover { background: #0001; color: #111; }
+html.dark .owner-dock { background: rgba(25,25,25,.96); color: #c9c9c9; border-color: #fff3; }
+html.dark .owner-dock a[aria-current], html.dark .owner-dock a:hover { background: #fff2; color: #fff; }
+@media (max-width: 480px) {
+  .owner-tools { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .owner-tools a { flex-direction: column; align-items: flex-start; }
+}

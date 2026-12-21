@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="{% block viewport %}width=device-width, initial-scale=1{% endblock %}">
 <meta name="referrer" content="no-referrer">
 {% include 'components/pwa_head.html' %}
 <title>{% block title %}QuickRent{% endblock %}</title>
@@ -10,16 +10,17 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/marketplace.css') }}">
 <script src="{{ url_for('static', filename='js/marketplace.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/shortlist.js') }}" defer></script>
+{% block page_assets %}{% endblock %}
 </head>
-<body class="market">
+<body class="market{% block body_class %}{% endblock %}">
 <a class="market-skip" href="#content">Skip to content</a>
-<header class="market-header"><div class="market-wrap market-header-inner">
+{% block header %}<header class="market-header"><div class="market-wrap market-header-inner">
   <a class="market-brand" href="{{ url_for('marketplace') }}"><img src="{{ url_for('static', filename='pwa/quickrent.svg') }}" width="32" height="32" alt="">QuickRent</a>
   <nav aria-label="Primary">
     <a href="{{ url_for('marketplace') }}">Explore</a>
     {% if customer %}<a href="{{ url_for('customer_bookings') }}">My bookings</a>{% elif shop_owner %}<a href="{{ url_for('shop_dashboard') }}">Shop workspace</a>{% elif user %}<a href="{{ url_for('dashboard') }}">Staff dashboard</a>{% else %}<a href="{{ url_for('customer_login') }}">Sign in</a>{% if config.MARKETPLACE_ENABLED %}<a href="{{ url_for('shop_dashboard') }}">Shop Owner</a>{% endif %}{% endif %}
   </nav>
-</div></header>
+</div></header>{% endblock %}
 <main class="market-wrap" id="content" tabindex="-1">
 {% for category, message in get_flashed_messages(with_categories=true) %}
 <div class="{{ 'market-error' if category == 'error' else 'market-card' }}" role="status">{{ message }}</div>
@@ -36,5 +37,6 @@
   <span class="market-muted" data-install-status role="status"></span>
 </div>
 </footer>
+{% block page_navigation %}{% endblock %}
 </body>
 </html>
