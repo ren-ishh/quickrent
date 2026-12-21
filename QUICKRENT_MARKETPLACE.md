@@ -13,7 +13,7 @@ This branch adds a public catalog and two customer-facing account types. Existin
 
 1. Snapshot or clone the actual Supabase schema into a disposable environment. The repository does not contain the original schema. The workspace reuses the existing shops table and preserves its IDs and foreign keys. Validate the schema, grants, policies, and existing triggers before applying the migrations. Existing shops stay off the new public catalog until published by their owner. See [the database checks](supabase/tests/quickrent_trust_README.md). Keep unassigned legacy vehicles unchanged until their ownership is confirmed.
 2. Set a unique FLASK_SECRET_KEY (32+ characters), an anon/publishable SUPABASE_KEY, and server-only SUPABASE_SERVICE_ROLE_KEY for trusted provisioning, legacy admin and verified payment writes. Set the correct Supabase email redirect base URL. Existing sessions without a recorded expiry must sign in again.
-3. Hosted marketplace activation is off by default. After testing the migrations, enable QUICKRENT_MARKETPLACE_ENABLED=1 on staging only. Check storefront ownership, allocation, cancellation and completed-rental reviews with separate test accounts.
+3. Hosted preview activation is off by default. The existing QuickRent production deployment enables the workspace after its schema cutover; its build checks the owner schema and server access before promotion. Keep other hosted environments off until they have their own schema and credentials. Check storefront ownership, allocation, cancellation and completed-rental reviews with separate test accounts.
 4. Verify Razorpay in test mode against staged orders and the existing payment table; reconcile previous open orders before allowing retries. Concurrent provider callbacks and refunds are separate work. Do not send emails or test payments with production credentials.
 5. On physical Android and iOS, test home-screen installation, geolocation permission, accessibility and booking sheets before production. A staging preview is not a production release.
 
@@ -26,3 +26,7 @@ This branch adds a public catalog and two customer-facing account types. Existin
 ## Local checks
 
 Run python -m unittest discover -s tests -v and npm ci followed by npm run build:assets. The Python tests use fake providers. A disposable PostgreSQL 17.9 instance passed the SQL policy checks and a two-connection booking race: the second rider waited on the vehicle lock and could not book the same vehicle. Never apply the synthetic database fixture to a real Supabase project. Repeat the same race on a staging clone with the real schema before rollout.
+
+## Production migration record
+
+The original QuickRent project applied the five SQL files in `supabase/migrations` in one transaction, recorded in Supabase as `quickrent_owner_workspace_atomic_cutover`. Do not reapply those files to that project as new migrations.

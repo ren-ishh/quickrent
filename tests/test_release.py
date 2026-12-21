@@ -1,6 +1,7 @@
 import os
+import runpy
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 import requests
 import release_checks as release
 
@@ -33,3 +34,24 @@ class DeploymentChecks(unittest.TestCase):
             self.assertTrue(call.kwargs['stream'])
         get.side_effect = requests.Timeout()
         self.assertFalse(release.check_production())
+
+
+    @patch('release_checks.requests.get')
+    def test_missing_public_owner_schema_prevents_a_production_release(self, get):
+        def check(url, **kw):
+            response = MagicMock()
+            response.__enter__.return_value.status_code = 404 if 'marketplace_shops' in url else 200
+            return response
+        get.side_effect = check
+        self.assertFalse(release.check_production())
+
+    def test_default_on_only_for_original_production_and_off_switch_still_works(self):
+        with patch.dict(os.environ, {'VERCEL':'1','VERCEL_ENV':'production'}):
+            os.environ.pop('QUICKRENT_MARKETPLACE_ENABLED', None)
+            self.assertTrue(runpy.run_path('config.py')['MARKETPLACE_ENABLED'])
+            with patch.dict(os.environ, {'QUICKRENT_MARKETPLACE_ENABLED':'0'}):
+                self.assertFalse(runpy.run_path('config.py')['MARKETPLACE_ENABLED'])
+            with patch.dict(os.environ, {'SUPABASE_URL':'https://example.supabase.co'}):
+                self.assertFalse(runpy.run_path('config.py')['MARKETPLACE_ENABLED'])
+            with patch.dict(os.environ, {'VERCEL_ENV':'preview'}):
+                self.assertFalse(runpy.run_path('config.py')['MARKETPLACE_ENABLED'])

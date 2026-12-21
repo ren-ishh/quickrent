@@ -21,7 +21,9 @@ def check_production():
         # Only inspect status codes. Never download the user list or follow redirects.
         for key, path in ((server, '/auth/v1/admin/users?per_page=1'),
                           (public, '/auth/v1/settings'),
-                          (server, '/rest/v1/profiles?select=id&limit=0')):
+                          (server, '/rest/v1/profiles?select=id&limit=0'),
+                          (server, '/rest/v1/shop_profiles?select=id&limit=0'),
+                          (public, '/rest/v1/marketplace_shops?select=id&limit=0')):
             headers = {'apikey': key}
             if not key.startswith('sb_'):
                 headers['Authorization'] = 'Bearer ' + key
