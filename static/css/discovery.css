@@ -1,0 +1,134 @@
+.discovery {
+  --ink:#191919; --paper:white; --stroke:#e3e3e3; --subtle:#646464; --wash:#f4f4f4;
+  padding: 8px 16px; color:var(--ink);
+}
+html.dark .discovery {
+  --ink:#f7f7f7; --paper:#191b19; --stroke:#363836; --subtle:#bfbfbf; --wash:#272927;
+}
+.discovery [hidden] { display:none !important; }
+.discovery button,.discovery a { color:inherit; cursor:pointer; font:inherit; }
+.discovery button { background:none; border:0; }
+.discovery .discover-heading,.discovery #shopSearch,.discovery .discover-actions,.shop-suggestions {
+  display:flex; align-items:center; gap:8px;
+}
+.discover-heading { justify-content:space-between; margin-bottom:10px; }
+.discover-heading h2 { margin:0; font-size:20px; font-weight:800; letter-spacing:-.04em; }
+.discovery #findNearbyShops { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:650; min-height:40px; }
+#shopAreaQuery {
+  width:100%; min-width:0; padding:0 12px; border-radius:12px; border:1px solid var(--stroke);
+  height:46px; background:var(--paper); font-size:16px; color:inherit;
+}
+.discovery #searchShopArea,.discovery #searchMap {
+  padding:0 18px; height:46px; background:var(--ink); color:var(--paper); font-size:14px; font-weight:700; border-radius:12px;
+}
+.shop-suggestions { overflow:auto; padding:10px 0 14px; scrollbar-width:none; }
+.discovery .shop-suggestions button,.discovery .discover-actions > * {
+  flex:none; background:var(--wash); padding:9px 12px; font-size:12px; font-weight:650; border-radius:20px; text-decoration:none;
+}
+.discover-actions { flex-wrap:wrap; }
+.discover-actions > * { max-width:100%; }
+.discovery .map-wrap,.discovery #minimap { isolation:isolate; }
+.discovery .map-wrap { position:relative; overflow:hidden; height:210px; background:var(--wash); border-radius:18px; }
+.discovery #minimap { height:100%; width:100%; }
+.discovery #searchMap {
+  position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:2; font-size:12px; height:36px; white-space:nowrap;
+}
+#mapError { position:absolute; inset:0; padding:20px; display:grid; place-items:center; background:var(--wash); font-size:13px; }
+.discovery .shop-pin { background:#171717; color:white; border:2px solid white; border-radius:50%; box-shadow:0 1px 5px #0004; text-align:center; line-height:26px; font-weight:700; }
+.discovery .shop-pin.focused { outline:4px solid #1115; }
+#shopStatus,#shopNotice,.shop-credit { font-size:13px; color:var(--subtle); line-height:1.5; margin:12px 0; }
+.shop-credit { font-size:11px; }
+.shop-credit a { text-decoration:underline; }
+.explore { max-width:1100px; padding: max(18px, env(safe-area-inset-top)) 0 calc(110px + env(safe-area-inset-bottom)); margin:auto; }
+.explore .map-wrap { height:clamp(200px,34dvh,370px); }
+.explore .explore-bar { display:flex; justify-content:space-between; align-items:center; margin:0 16px 14px; }
+.explore h1 { margin:0; font-size:28px; font-weight:800; letter-spacing:-.05em; }
+.explore-bar a { color:inherit; font-size:13px; font-weight:650; text-decoration:underline; }
+@media(min-width:800px){
+  .discover-grid { display:grid; grid-template-columns:1.1fr 1fr; gap:24px; align-items:start; }
+  .discovery .map-wrap { position:sticky; top:80px; height:clamp(280px,50dvh,520px); }
+  #shopStatus { margin-top:0; }
+}
+
+.explore, .discovery, .discovery-results, .shop-suggestions { min-width:0; box-sizing:border-box; }
+.explore { padding-inline:0; }
+.discovery *, .discovery *::before, .discovery *::after { box-sizing:border-box; }
+.discovery button { padding:0; }
+.explore .discovery { padding-top:0; }
+.discovery .shop-query { position:relative; z-index:4; }
+#areaOptions {
+  position:absolute; width:100%; top:calc(100% + 5px); background:var(--paper); overflow:auto;
+  max-height:min(300px,46dvh); box-shadow:0 5px 24px #0002; border:1px solid var(--stroke); border-radius:14px;
+}
+#areaOptions [role=option] { display:flex; align-items:center; gap:10px; cursor:pointer; padding:12px; min-height:46px; font-size:14px; line-height:1.4; }
+#areaOptions [role=option]:hover,#areaOptions [aria-selected=true] { background:var(--wash); }
+.discovery .result-heading,.discovery #shopFilters,.discovery .rental-types,.shop-name-line {
+  display:flex; align-items:center; justify-content:space-between; gap:6px;
+}
+.discovery #shopFilters { padding:12px 0; flex-wrap:wrap; }
+.discovery .rental-types { gap:3px; background:var(--wash); padding:3px; border-radius:12px; }
+.discovery .rental-types button,.discovery #toggleMap { padding:8px 11px; min-height:36px; font-size:13px; font-weight:650; border-radius:9px; }
+.discovery #toggleMap { display:flex; align-items:center; gap:5px; padding-inline:5px; }
+.discovery .rental-types button[aria-pressed=true],.discovery #openShops[aria-pressed=true] { color:var(--paper); background:var(--ink); }
+.discovery .result-heading button { min-height:42px; padding:0 3px; font-size:13px; color:var(--subtle); text-decoration:underline; }
+.discovery .shop-suggestions button { border:1px solid var(--stroke); background:var(--paper); }
+.discovery .shop-suggestions button:hover { background:var(--wash); }
+.discovery .discover-actions > * { background:var(--paper); border:1px solid var(--stroke); color:var(--ink); font-family:inherit; }
+.discovery .discover-actions { margin-bottom:4px; }
+.discovery .result-actions { display:flex; align-items:end; flex-direction:column; flex-shrink:0; }
+.discovery .result-actions button { min-height:32px; font-size:12px; }
+.discovery #mapSearchLink { display:inline-flex; align-items:center; min-height:32px; font-size:12px; font-weight:650; text-decoration:none; white-space:nowrap; }
+.discovery .result-heading { border-bottom:1px solid var(--stroke); padding:4px 0; }
+.discovery .result-heading strong { overflow-wrap:anywhere; }
+.discovery .discover-actions:has(> :not([hidden])) { padding-top:10px; }
+.discovery .shop-row { padding:16px 0; border-bottom:1px solid var(--stroke); scroll-margin:110px; }
+.discovery .shop-row.selected { box-shadow:inset 3px 0 var(--ink); padding-left:12px; }
+.discovery .shop-title {
+  min-width:0; text-align:left; overflow-wrap:anywhere; font-size:17px; line-height:1.35; letter-spacing:-.025em; font-weight:750;
+}
+.discovery button.shop-title:hover { text-decoration:underline; }
+.discovery .shop-name-line { align-items:baseline; gap:10px; }
+.shop-distance { white-space:nowrap; font-size:13px; font-weight:650; }
+.discovery .shop-info,.discovery .shop-address,.discovery .shop-source {
+  font-size:13px; color:var(--subtle); margin:4px 0 0; line-height:1.45; overflow-wrap:anywhere;
+}
+.discovery .shop-source { font-size:11px; }
+.discovery .shop-rating { font-weight:650; color:var(--ink); }
+.discovery .shop-contact { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:12px; }
+.discovery .shop-contact a {
+  display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:650; min-height:42px;
+  padding:8px 13px; border-radius:24px; border:1px solid var(--stroke); background:var(--paper); text-decoration:none;
+}
+.discovery svg { flex-shrink:0; }
+.discovery .shop-contact a:first-child { background:var(--ink); color:var(--paper); border-color:var(--ink); }
+.discovery .shop-contact a:focus-visible,.discovery button:focus-visible { outline:2px solid var(--subtle); outline-offset:2px; }
+.discovery .shop-pin.focused { z-index:999 !important; }
+.discovery .map-wrap { z-index:0; scroll-margin:105px; }
+.discovery #shopStatus { line-height:1.45; }
+.discovery #shopStatus strong { display:block; color:var(--ink); font-size:15px; letter-spacing:-.02em; }
+.discovery #shopNotice { padding:10px 12px; border-radius:12px; background:var(--wash); }
+.discovery .shop-row .shop-area-label { margin:0 0 6px; color:var(--subtle); font-size:12px; font-weight:650; }
+.discovery [aria-busy=true] #shopStatus::before {
+  content:''; display:inline-block; width:11px; height:11px; border:2px solid var(--stroke);
+  border-right-color:var(--ink); border-radius:50%; vertical-align:-2px; margin-right:8px; animation:shop-loading .75s linear infinite;
+}
+@keyframes shop-loading { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) {
+  .discovery [aria-busy=true] #shopStatus::before { animation:none; }
+}
+.discovery .discover-grid.list-only { display:block; max-width:740px; margin:auto; }
+.discovery .discover-grid.list-only .map-wrap { display:none; }
+@media(max-width:410px){
+  .discovery .rental-types button { padding-inline:9px; font-size:12px; }
+  .discovery .shop-contact a { padding:8px 11px; font-size:12px; gap:4px; }
+}
+@media(max-width:360px){
+  .discovery .rental-types button { padding-inline:6px; }
+  .discovery .shop-contact a { padding-inline:9px; }
+  .discovery #toggleMap { font-size:12px; }
+  .discovery #toggleMap svg { display:none; }
+  .discover-heading h2 { font-size:18px; }
+  .discovery #findNearbyShops { font-size:11px; }
+}
+.discovery .pin-number { display:inline-block; min-width:22px; line-height:22px; margin-right:7px; background:var(--ink); color:var(--paper); text-align:center; font-size:12px; border-radius:50%; vertical-align:2px; }
+.discovery .list-only .pin-number { display:none; }

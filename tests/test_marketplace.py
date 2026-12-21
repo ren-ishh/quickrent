@@ -124,20 +124,27 @@ class MarketplaceTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'whole rupees'):
             vehicle_fields(dict(fields, daily_rate='850.50'))
 
+    def test_home_keeps_two_roles_and_public_explore(self):
+        home = self.client.get('/')
+        self.assertIn(b'href="/shop/dashboard">Shop Owner', home.data)
+        self.assertNotIn(b'Admin Panel', home.data)
+        self.assertEqual(self.client.get('/customer/explore').status_code, 200)
+        self.assertEqual(self.client.get('/vehicles').location, '/login')
+
     def test_marketplace_sorts_nearby_and_uses_verified_aggregate(self):
         with patch.object(quickrent, 'public_database', return_value=self.db):
-            r = self.client.get('/?city=Pune&lat=18.52&lng=73.85')
+            r = self.client.get('/browse?city=Pune&lat=18.52&lng=73.85')
             self.assertEqual(r.status_code, 200)
             self.assertLess(r.data.index(b'Near City Scooter'), r.data.index(b'Far City Car'))
             self.assertIn(b'32 verified reviews', r.data)
             self.assertNotIn(b'Private Shop', r.data)
-            only = self.client.get('/?type=scooter')
+            only = self.client.get('/browse?type=scooter')
             self.assertIn(b'Near City Scooter', only.data)
             self.assertNotIn(b'Far City Car', only.data)
 
     def test_catalog_search_matches_keywords_and_honors_the_budget(self):
         with patch.object(quickrent, 'public_database', return_value=self.db):
-            r = self.client.get('/?q=LOcal+scooter&max_rate=400&sort=price_low')
+            r = self.client.get('/browse?q=LOcal+scooter&max_rate=400&sort=price_low')
         self.assertEqual(r.status_code, 200)
         self.assertIn(b'Near City Scooter', r.data)
         self.assertNotIn(b'Far City Car', r.data)
@@ -145,8 +152,8 @@ class MarketplaceTests(unittest.TestCase):
 
     def test_catalog_has_stable_price_and_verified_rating_sort(self):
         with patch.object(quickrent, 'public_database', return_value=self.db):
-            expensive = self.client.get('/?sort=price_high')
-            rated = self.client.get('/?sort=rating&max_rate=NaN')
+            expensive = self.client.get('/browse?sort=price_high')
+            rated = self.client.get('/browse?sort=rating&max_rate=NaN')
         self.assertLess(expensive.data.index(b'Far City Car'), expensive.data.index(b'Near City Scooter'))
         self.assertLess(rated.data.index(b'Near City Scooter'), rated.data.index(b'Far City Car'))
 
@@ -349,7 +356,7 @@ class MarketplaceTests(unittest.TestCase):
         with patch.dict(quickrent.app.config, {'MARKETPLACE_ENABLED':False}), patch.object(
             quickrent, 'new_supabase'
         ) as provider:
-            home = self.client.get('/')
+            home = self.client.get('/browse')
             self.assertEqual(home.status_code, 200)
             self.assertIn(b'not enabled here yet', home.data)
             self.assertEqual(self.client.post('/shop/register', data={'email':'owner@example.test'}).status_code, 503)

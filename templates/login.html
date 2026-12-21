@@ -14,8 +14,8 @@
 <body class="auth-page {{ 'auth-page--customer' if customer_entry else 'auth-page--admin' }}">
   <main class="auth-shell">
       <div class="auth-heading">
-        <a href="{{ url_for('marketplace') }}" aria-label="QuickRent home" class="logo-mark logo-mark--login {{ 'logo-mark--customer' if customer_entry else 'logo-mark--admin' }}">
-<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 21h3a2 2 0 1 1 4 0h6a2 2 0 1 1 4 0h7v-4l-3-1-2.5-5h-9L11 16l-5 1v4z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <a href="{{ url_for('role_home') }}" aria-label="QuickRent home" class="logo-mark logo-mark--login {{ 'logo-mark--customer' if customer_entry else 'logo-mark--admin' }}">
+{% include 'components/brand_icon.html' %}
       </a>
         <h1>QuickRent</h1>
         <p>{{ 'Sign in to view your bookings' if customer_entry else 'Sign in to your QuickRent account' }}</p>

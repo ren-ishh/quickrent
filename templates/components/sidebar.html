@@ -7,10 +7,10 @@
   <div class="flex items-center gap-3 px-[14px] py-[18px]"
        style="border-bottom: 1px solid var(--border);">
     <div class="logo-mark logo-mark--admin" aria-hidden="true">
-<svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M4 21h3a2 2 0 1 1 4 0h6a2 2 0 1 1 4 0h7v-4l-3-1-2.5-5h-9L11 16l-5 1v4z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+{% include 'components/brand_icon.html' %}
     </div>
     <div class="opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap overflow-hidden">
-      <p class="font-semibold text-[15px] leading-tight" style="color: var(--text-primary);">QuickRent</p>
+      <p class="font-semibold text-[15px] leading-tight" style="color: var(--text-primary);"><span class="qr-wordmark">QuickRent</span></p>
       <p class="text-xs" style="color: var(--text-secondary);">Vehicle Rentals</p>
     </div>
   </div>
@@ -103,13 +103,13 @@
         <p class="text-xs" style="color: var(--text-secondary);">Owner · Delhi</p>
       </div>
     </div>
-    <a href="/logout" class="mt-2.5 flex items-center gap-1.5 text-xs font-medium
+    <a href="{{ '/logout' if user else '/login' }}" class="mt-2.5 flex items-center gap-1.5 text-xs font-medium
                    opacity-0 group-hover:opacity-100 transition-opacity duration-200
                    whitespace-nowrap" style="color:#ef4444;">
   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
     <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"/>
   </svg>
-  Logout
+  {{ 'Logout' if user else 'Sign in' }}
 </a>
   </div>
 

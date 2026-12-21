@@ -224,7 +224,7 @@ def register_marketplace(app, public_database, user_database, new_supabase):
             return f(client, shop, *args, **kwargs)
         return guarded
 
-    @app.get('/')
+    @app.get('/browse')
     def marketplace():
         kind = request.args.get('type', 'all')
         kind = kind if kind in VEHICLE_TYPES else 'all'
