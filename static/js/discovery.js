@@ -153,13 +153,35 @@
       row.append(element('p', ['Google Maps', ...(shop.attributions || [])].join(' · '), 'shop-source'));
     }
     const contact = element('div', '', 'shop-contact');
-    if (bookable) contact.append(link('View vehicles', shop.url, null, shop));
+    if (bookable) {
+      contact.append(link('View shop', shop.url, null, shop));
+    } else if (typeof shop.profile_token === 'string' && shop.profile_token.length <= 12000) {
+      // Navigate to a dedicated profile using only a signed, transient search
+      // result. No extra provider call, persistent cache, or private GPS data.
+      const profile = document.createElement('form');
+      profile.method = 'post';
+      profile.action = '/customer/shop-details';
+      const token = document.createElement('input');
+      token.type = 'hidden';
+      token.name = 'profile_token';
+      token.value = shop.profile_token;
+      const button = element('button', 'View shop', 'shop-profile-action');
+      button.type = 'submit';
+      button.setAttribute('aria-label', 'View shop · ' + shop.name);
+      profile.append(token, button);
+      contact.append(profile);
+    }
     const destination = shop.area ? shop.name + ', ' + shop.address : shop.lat + ',' + shop.lng;
     const target = new URLSearchParams({api:'1',destination});
     if (shop.place_id) target.set('destination_place_id', shop.place_id);
     contact.append(link('Directions', 'https://www.google.com/maps/dir/?' + target, 'directions', shop));
-    if (/^\+?\d{7,15}$/.test(shop.phone || '')) contact.append(link('Call', 'tel:' + shop.phone, 'call', shop));
-    if (/^https?:\/\//i.test(shop.website || '')) contact.append(link('Website', shop.website, 'website', shop));
+    // Keep contact buttons on the dedicated profile to simplify discovery.
+    // If an older/partial provider response has no profile token, preserve
+    // direct contact options instead of hiding useful actions.
+    if (!shop.profile_token) {
+      if (/^\+?\d{7,15}$/.test(shop.phone || '')) contact.append(link('Call', 'tel:' + shop.phone, 'call', shop));
+      if (/^https?:\/\//i.test(shop.website || '')) contact.append(link('Website', shop.website, 'website', shop));
+    }
     row.append(contact);
     results.append(row);
     if (!canPin(shop)) return;

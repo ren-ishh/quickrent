@@ -453,7 +453,7 @@ class MarketplaceTests(unittest.TestCase):
 
     def test_guest_can_browse_categories_and_details_before_booking_sign_in(self):
         home = self.client.get('/customer/dashboard')
-        self.assertIn(b'href="/browse" class="hero-action"', home.data)
+        self.assertIn(b'href="/customer/explore" class="hero-action"', home.data)
         for kind in ('car', 'bike', 'scooter'):
             q = self.client.get(f'/customer/vehicles?type={kind}')
             self.assertEqual(q.location, f'/browse?type={kind}')

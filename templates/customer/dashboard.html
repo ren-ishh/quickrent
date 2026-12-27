@@ -332,7 +332,7 @@
       <svg class="hero-illustration" viewBox="24 32 202 88" aria-hidden="true" focusable="false"><path d="M28 80h14l12-31c3-8 9-13 19-13h76c10 0 17 5 23 14l18 30h18c7 0 12 5 12 12v12h-20a18 18 0 0 0-36 0H91a18 18 0 0 0-36 0H33V91c0-7 2-11 8-11Z" fill="rgba(255,255,255,.12)" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="m67 49-10 27h53V42H75c-4 0-6 2-8 7Zm53-7v34h66l-15-25c-4-6-8-9-16-9h-35Z" fill="rgba(255,255,255,.13)" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="73" cy="103" r="13" fill="#171717" stroke="currentColor" stroke-width="4"/><circle cx="183" cy="103" r="13" fill="#171717" stroke="currentColor" stroke-width="4"/></svg>
     </div>
     <div class="hero-sub">Explore your city with a ride that fits the way you travel.</div>
-    <a href="{{ url_for('marketplace') if config.MARKETPLACE_ENABLED else url_for('explore') }}" class="hero-action">Explore rentals <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    <a href="{{ url_for('explore') }}" class="hero-action">Explore rentals <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     {% if booking_data_unavailable %}
     <p role="status" class="hero-sub">Booking totals are temporarily unavailable. <a href="{{ url_for('customer_dashboard') }}">Refresh</a></p>
     {% endif %}
