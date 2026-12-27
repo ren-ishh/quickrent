@@ -1,0 +1,60 @@
+{% from 'components/line_icons.html' import line_icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>{% if shop %}{{ shop.name }}{% else %}Shop details{% endif %} · QuickRent</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/discovery.css') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  {% include 'components/pwa_head.html' %}
+</head>
+<body>
+<main class="directory-profile">
+  <a class="directory-back" href="{{ url_for('explore') }}">← Back to Explore</a>
+  {% if shop %}
+  <section class="directory-card directory-hero">
+    <span class="directory-icon">{{ line_icon('store') }}</span>
+    <p class="directory-eyebrow">Rental shop · External listing</p>
+    <h1>{{ shop.name }}</h1>
+    <p>{{ shop.kind }}</p>
+    {% if shop.rating is not none %}
+    <p class="directory-rating">★ {{ '%.1f'|format(shop.rating) }}{% if shop.review_count is not none %} ({{ shop.review_count|int }} ratings){% endif %} <span>· {{ source_label }}</span></p>
+    {% endif %}
+    {% if shop.open_now is not none %}<p class="directory-open">{{ 'Open when searched' if shop.open_now else 'Closed when searched' }}</p>{% endif %}
+    <p class="directory-source">Listing source: {% if shop.source == 'openstreetmap' %}<a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer">© OpenStreetMap contributors</a>{% elif shop.source == 'overture' %}<a href="{{ url_for('static', filename='data/SOURCES.md') }}">Overture Maps / Meta</a> · <a href="{{ url_for('static', filename='data/CDLA-Permissive-2.0.txt') }}">CDLA 2.0</a>{% else %}<span translate="no">Google Maps</span>{% endif %}{% if shop.attributions %} · {{ shop.attributions|join(' · ') }}{% endif %}</p>
+  </section>
+  <section class="directory-card">
+    <h2>Location</h2>
+    <p>{{ shop.address or shop.area or 'Address not provided by the listing source.' }}</p>
+    {% if not precise %}<p class="directory-muted">Exact pickup point is not confirmed. Check with the shop before travelling.</p>{% endif %}
+    <a class="directory-button" href="{{ maps_url }}" target="_blank" rel="noopener noreferrer">{{ line_icon('explore') }} {% if precise %}Directions{% else %}Find on Google Maps{% endif %}</a>
+  </section>
+  <section class="directory-card">
+    <h2>Contact the shop</h2>
+    <p class="directory-muted">Ask about vehicles, rental rates, deposits and pickup requirements directly.</p>
+    <div class="directory-actions">
+      {% if shop.phone %}<a class="directory-button" href="tel:{{ shop.phone }}">Call {{ shop.phone }}</a>{% endif %}
+      {% if shop.website %}<a class="directory-button directory-secondary" href="{{ shop.website }}" target="_blank" rel="noopener noreferrer">Visit website ↗</a>{% endif %}
+    </div>
+    {% if not shop.phone and not shop.website %}<p class="directory-muted">No phone or website was returned for this listing. Check the source in Google Maps.</p>{% endif %}
+  </section>
+  <section class="directory-card">
+    <h2>Rental availability</h2>
+    <p>This shop is listed in a public directory; vehicle availability and prices are not verified by QuickRent. Online booking is only available for registered QuickRent shops.</p>
+    <a class="directory-button directory-secondary" href="{{ url_for('marketplace') }}">Browse QuickRent vehicles</a>
+  </section>
+  {% else %}
+  <section class="directory-card">
+    <h1>Select a rental shop</h1>
+    <p>This directory profile is unavailable or has expired. Return to Explore and select the shop again for current information.</p>
+    <a class="directory-button" href="{{ url_for('explore') }}">Explore rentals</a>
+  </section>
+  {% endif %}
+</main>
+{% with current_page='vehicles' %}{% include 'customer/nav.html' %}{% endwith %}
+</body>
+</html>

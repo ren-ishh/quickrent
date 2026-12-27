@@ -13,6 +13,7 @@ from config import SUPABASE_URL, SUPABASE_KEY, SUPABASE_SERVICE_ROLE_KEY, FLASK_
 from functools import wraps
 import os, random, string
 import local_shops
+from shop_profiles import register_shop_profile_route
 from release_checks import production_ready
 from datetime import date, datetime, timezone
 from uuid import NAMESPACE_URL, uuid5
@@ -119,6 +120,7 @@ def provision_shop_owner(user_id):
 
 register_marketplace(app, lambda: public_database(), lambda: user_database(), lambda: new_supabase(),
                      lambda user_id: provision_shop_owner(user_id))
+register_shop_profile_route(app)
 
 @app.before_request
 def expire_login():

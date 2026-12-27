@@ -12,6 +12,7 @@ import unicodedata
 
 import requests
 from flask import current_app, jsonify, request
+from shop_profiles import attach_profile_token
 
 RADIUS_KM = 20
 HEADERS = {'User-Agent': 'QuickRent/1.0 (https://quickrent.vercel.app/)'}
@@ -602,7 +603,7 @@ def search(published=None):
         return jsonify(success=False, error=notice), 503
     return jsonify(
         success=True,
-        items=items,
+        items=[attach_profile_token(item) for item in items],
         cities=cities,
         label=label,
         notice=notice,
