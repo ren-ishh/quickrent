@@ -121,3 +121,7 @@ html.dark .market {
 .market-owner-disclosure>summary{display:list-item;width:fit-content;min-height:44px;padding-block:.65rem;cursor:pointer;font-weight:650}
 .market-owner-disclosure[open]>summary{margin-bottom:.65rem}
 .market-owner-disclosure>summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+.market-theme-switch{min-height:44px;padding:0 .5rem;border-radius:.5rem;color:var(--text-main);font-size:.85rem;font-weight:650;background:var(--bg-input);border:1px solid var(--border)}
+
+.market-map-pin-button{margin-top:.45rem}

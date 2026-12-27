@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <title>{{ title }} · QuickRent</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  {% include 'components/pwa_head.html' %}
+</head>
+<body>
+<main class="customer-page max-w-lg mx-auto px-4 py-5 pb-24">
+  <section class="c-card p-5" role="alert">
+    <h1 class="font-bold text-lg mb-2">{{ title }} temporarily unavailable</h1>
+    <p class="text-sm mb-4" style="color:var(--text-secondary);">Your saved records have not been changed. Try again when your connection is available.</p>
+    <a class="auth-submit inline-flex justify-center items-center" href="{{ retry_url }}">Try again</a>
+    <p class="mt-4"><a href="{{ url_for('customer_bookings') }}">My bookings</a></p>
+  </section>
+</main>
+{% include 'customer/nav.html' %}
+<script src="{{ url_for('static', filename='js/navigation.js') }}" defer></script>
+</body>
+</html>

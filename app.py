@@ -741,6 +741,21 @@ def delete_admin_booking(booking_id):
 # ══════════════════════════════════════
 # CUSTOMER PORTAL PAGES
 # ══════════════════════════════════════
+def recorded_spend(bookings):
+    # The booking's server-stored payment state is the authoritative UI state.
+    total = Decimal('0')
+    for booking in bookings:
+        if booking.get('payment_status') != 'paid':
+            continue
+        try:
+            amount = Decimal(str(booking.get('total_amount')))
+            if amount.is_finite() and amount >= 0:
+                total += amount
+        except (InvalidOperation, TypeError, ValueError):
+            continue
+    return total
+
+
 @app.route('/customer/dashboard')
 def customer_dashboard():
     if not session.get('customer'):
@@ -751,10 +766,12 @@ def customer_dashboard():
         bookings = db.table('bookings').select('*, vehicles(name, type, daily_rate, brand, year)').eq('customer_id', customer_id).order('created_at', desc=True).execute()
         active_bookings = [b for b in (bookings.data or []) if b['status'] in ['active', 'pending']]
         past_bookings   = [b for b in (bookings.data or []) if b['status'] in ['completed', 'overdue', 'cancelled']]
-        total_spent = sum(b['total_amount'] for b in (bookings.data or []) if b['status'] == 'completed')
+        total_spent = recorded_spend(bookings.data or [])
         return render_template('customer/dashboard.html', active_bookings=active_bookings, past_bookings=past_bookings, total_spent=total_spent, total_bookings=len(bookings.data or []), current_page='home')
-    except Exception as e:
-        return render_template('customer/dashboard.html', active_bookings=[], past_bookings=[], total_spent=0, total_bookings=0, current_page='home')
+    except Exception:
+        app.logger.exception('Could not load customer home bookings')
+        return render_template('customer/dashboard.html', active_bookings=[], past_bookings=[], total_spent=0,
+                               total_bookings=0, current_page='home', booking_data_unavailable=True)
 
 @app.route('/api/customer/nearby-shops', methods=['GET', 'POST'])
 def customer_nearby_shops():
@@ -851,7 +868,7 @@ def rider_booking_state(booking):
     managed = bool((booking.get('vehicles') or {}).get('shop_id'))
     paid = payment_status == 'paid'
     allowed_states = ('active',) if managed else ('pending', 'active', 'overdue')
-    can_pay = not paid and status in allowed_states
+    can_pay = payment_status in (None, 'pending', 'failed') and status in allowed_states
     can_cancel = (status == 'pending' and payment_status == 'pending') if managed else (
         status in ('pending', 'active') and payment_status in (None, 'pending')
     )
@@ -900,10 +917,16 @@ def customer_bookings():
 @customer_login_required
 def customer_booking_detail(booking_id):
     cid = session['customer']['id']
-    booking = db.table('bookings').select('*, vehicles(*)').eq('id', booking_id).eq('customer_id', cid).execute()
-    if not booking.data: return redirect(url_for('customer_bookings'))
-    b = booking.data[0]
-    payments = db.table('payments').select('*').eq('booking_id', booking_id).execute()
+    try:
+        booking = db.table('bookings').select('*, vehicles(*)').eq('id', booking_id).eq('customer_id', cid).execute()
+        if not booking.data:
+            return redirect(url_for('customer_bookings'))
+        b = booking.data[0]
+        payments = db.table('payments').select('*').eq('booking_id', booking_id).eq('customer_id', cid).execute()
+    except Exception:
+        app.logger.exception('Could not load booking details')
+        return render_template('customer/data_unavailable.html', title='Booking details', retry_url=request.path,
+                               current_page='bookings'), 503
     
     try:
         days = (datetime.strptime(b['end_date'], '%Y-%m-%d') - datetime.strptime(b['start_date'], '%Y-%m-%d')).days
@@ -932,7 +955,7 @@ def customer_profile():
         
     customer = db.table('customers').select('*').eq('id', cid).execute()
     bookings = db.table('bookings').select('*').eq('customer_id', cid).execute()
-    total_spent = sum(b['total_amount'] for b in (bookings.data or []) if b['status'] == 'completed')
+    total_spent = recorded_spend(bookings.data or [])
     
     return render_template('customer/profile.html', customer=customer.data[0] if customer.data else session['customer'], total_bookings=len(bookings.data or []), total_spent=total_spent, saved=request.args.get('saved'), current_page='profile')
 
@@ -969,8 +992,13 @@ def customer_wishlist():
 @customer_login_required
 def customer_reviews():
     cid = session['customer']['id']
-    completed = db.table('bookings').select('*, vehicles(id,name,type)').eq('customer_id', cid).eq('status', 'completed').execute()
-    existing = db.table('reviews').select('*').eq('customer_id', cid).execute()
+    try:
+        completed = db.table('bookings').select('*, vehicles(id,name,type)').eq('customer_id', cid).eq('status', 'completed').execute()
+        existing = db.table('reviews').select('*').eq('customer_id', cid).execute()
+    except Exception:
+        app.logger.exception('Could not load customer reviews')
+        return render_template('customer/data_unavailable.html', title='Your reviews', retry_url=request.path,
+                               current_page='profile'), 503
     reviewed_booking_ids = [r['booking_id'] for r in (existing.data or [])]
     return render_template('customer/reviews.html', completed=completed.data or [], existing_reviews=existing.data or [], reviewed_booking_ids=reviewed_booking_ids, current_page='profile')
 
@@ -978,15 +1006,28 @@ def customer_reviews():
 @customer_login_required
 def customer_invoices():
     cid = session['customer']['id']
-    bookings = db.table('bookings').select('*, vehicles(name,type)').eq('customer_id', cid).in_('status', ['active', 'completed']).order('created_at', desc=True).execute()
+    try:
+        bookings = db.table('bookings').select('*, vehicles(name,type)').eq('customer_id', cid).eq(
+            'payment_status', 'paid').order('created_at', desc=True).execute()
+    except Exception:
+        app.logger.exception('Could not load customer receipts')
+        return render_template('customer/data_unavailable.html', title='Receipts', retry_url=request.path,
+                               current_page='bookings'), 503
     return render_template('customer/invoices.html', bookings=bookings.data or [], current_page='bookings')
 
 @app.route('/customer/invoice/<booking_id>/pdf')
 @customer_login_required
 def download_invoice(booking_id):
     cid = session['customer']['id']
-    booking = db.table('bookings').select('*, vehicles(name,type,daily_rate), customers(name,email,phone)').eq('id', booking_id).eq('customer_id', cid).execute()
-    if not booking.data: return redirect(url_for('customer_invoices'))
+    try:
+        booking = db.table('bookings').select('*, vehicles(name,type,daily_rate), customers(name,email,phone)').eq(
+            'id', booking_id).eq('customer_id', cid).eq('payment_status', 'paid').execute()
+    except Exception:
+        app.logger.exception('Could not load paid booking receipt')
+        return render_template('customer/data_unavailable.html', title='Receipt', retry_url=request.path,
+                               current_page='bookings'), 503
+    if not booking.data:
+        return redirect(url_for('customer_invoices'))
     b = booking.data[0]
     
     try:
@@ -999,8 +1040,8 @@ def download_invoice(booking_id):
     total = float(b.get('total_amount') or 0)
     safe = lambda value: str(value).encode('ascii', 'replace').decode('ascii').replace('\\', '\\\\').replace('(', '\\(').replace(')', '\\)')
     rows = [
-        'RENTAL INVOICE',
-        f'Invoice date: {datetime.now().strftime("%d %b %Y")}',
+        'RENTAL RECEIPT',
+        f'Receipt generated: {datetime.now().strftime("%d %b %Y")}',
         f'Booking reference: {b.get("booking_ref", "-")}',
         f'Customer: {invoice_customer.get("name", session["customer"].get("name", "Customer"))}',
         f'Email: {invoice_customer.get("email", session["customer"].get("email", "-"))}',
@@ -1016,7 +1057,7 @@ def download_invoice(booking_id):
     for index, row in enumerate(rows):
         if index:
             content_lines.append('0 -25 Td')
-        if row == 'RENTAL INVOICE':
+        if row == 'RENTAL RECEIPT':
             content_lines.append('/F2 14 Tf')
         elif index > 0:
             content_lines.append('/F1 11 Tf')
@@ -1041,7 +1082,7 @@ def download_invoice(booking_id):
     for offset in offsets[1:]:
         pdf.extend(f'{offset:010d} 00000 n \n'.encode('ascii'))
     pdf.extend(f'trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n'.encode('ascii'))
-    filename = secure_filename(f'invoice-{b.get("booking_ref", "QuickRent")}.pdf')
+    filename = secure_filename(f'receipt-{b.get("booking_ref", "QuickRent")}.pdf')
     return app.response_class(bytes(pdf), mimetype='application/pdf', headers={'Content-Disposition': f'attachment; filename="{filename}"'})
 
 # ══════════════════════════════════════
@@ -1239,16 +1280,16 @@ def submit_review():
     comment = comment.strip() or None
     if comment and len(comment) < 3:
         return jsonify(success=False, error='Leave the comment blank or enter at least three characters.'), 400
-    booking = db.table('bookings').select('vehicle_id').eq('id', booking_id).eq('customer_id', cid).eq('status', 'completed').execute()
-    if not booking.data or not booking.data[0].get('vehicle_id'):
-        return jsonify({'success': False, 'error': 'Choose one of your completed rentals.'}), 404
-    existing = db.table('reviews').select('id').eq('booking_id', booking_id).eq('customer_id', cid).execute()
-    if existing.data:
-        return jsonify({'success': False, 'error': 'Already reviewed.'}), 409
     # Always use the rider's JWT so the database—not Flask—verifies the completed rental.
     if not session.get('access_token'):
         return jsonify({'success': False, 'error': 'Sign in again before submitting a review.'}), 401
     try:
+        booking = db.table('bookings').select('vehicle_id').eq('id', booking_id).eq('customer_id', cid).eq('status', 'completed').execute()
+        if not booking.data or not booking.data[0].get('vehicle_id'):
+            return jsonify({'success': False, 'error': 'Choose one of your completed rentals.'}), 404
+        existing = db.table('reviews').select('id').eq('booking_id', booking_id).eq('customer_id', cid).execute()
+        if existing.data:
+            return jsonify({'success': False, 'error': 'Already reviewed.'}), 409
         user_database().table('reviews').insert({'customer_id': cid, 'vehicle_id': booking.data[0]['vehicle_id'],
                                     'booking_id': booking_id, 'rating': rating, 'comment': comment}).execute()
         return jsonify({'success': True})
@@ -1257,6 +1298,9 @@ def submit_review():
             return jsonify({'success': False, 'error': 'This booking already has a verified review.'}), 409
         app.logger.warning('Verified review could not be saved (code %s)', exc.code)
         return jsonify({'success': False, 'error': 'Review could not be verified. Please try again.'}), 503
+    except Exception:
+        app.logger.exception('Could not confirm review submission')
+        return jsonify(success=False, error='Could not confirm your review. Refresh Your Reviews before trying again.'), 503
 
 @app.route('/api/customer/profile/update', methods=['POST'])
 @customer_login_required

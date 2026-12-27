@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
   <title>QuickRent — Find a Vehicle</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
-  <script>(function(){try{document.documentElement.classList.toggle('dark',localStorage.getItem('qr-theme')==='dark');}catch(e){}})();</script>
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
   <link rel="preconnect" href="https://unpkg.com" crossorigin/>
   <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin/>
@@ -1344,7 +1344,6 @@ if (FOCUS_VEHICLE) {
 }
 });
 </script>
-  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/navigation.js') }}" defer>
 </script>
 </body>
