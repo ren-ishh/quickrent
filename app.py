@@ -14,7 +14,8 @@ from functools import wraps
 import os, random, string
 import local_shops
 from release_checks import production_ready
-from datetime import datetime
+from datetime import date, datetime, timezone
+from uuid import NAMESPACE_URL, uuid5
 from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
@@ -139,10 +140,10 @@ def require_sign_in(endpoint):
                 vehicle_id = request.args.get('vehicle_id')
                 if identifier(vehicle_id):
                     session['rider_destination'] = [view, vehicle_id]
-            elif view == 'customer_booking_detail':
+            elif view in ('customer_booking_detail', 'customer_booking_calendar'):
                 booking_id = (request.view_args or {}).get('booking_id')
                 if identifier(booking_id):
-                    session['rider_destination'] = [view, booking_id]
+                    session['rider_destination'] = ['customer_booking_detail', booking_id]
             elif view == 'customer_bookings':
                 session['rider_destination'] = [view, None]
     return redirect(url_for(endpoint))
@@ -913,29 +914,69 @@ def customer_bookings():
         return render_template('customer/bookings.html', bookings=[], booking_error=
                                'Bookings are temporarily unavailable. Try again without submitting another request.', **context), 503
 
+def rental_dates(booking):
+    """Database dates identify local rental days, not promised handover times."""
+    try:
+        start = date.fromisoformat(booking['start_date'])
+        end = date.fromisoformat(booking['end_date'])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return (start, end) if start <= end else None
+
+
+def owned_booking(booking_id, columns):
+    rows = (db.table('bookings').select(columns).eq('id', booking_id)
+            .eq('customer_id', session['customer']['id']).limit(1).execute().data)
+    return rows[0] if rows else None
+
+
+@app.get('/customer/booking/<booking_id>/dates.ics')
+@customer_login_required
+def customer_booking_calendar(booking_id):
+    try:
+        booking = owned_booking(booking_id, 'id,status,start_date,end_date')
+    except Exception:
+        app.logger.exception('Could not load rental dates')
+        return render_template('customer/data_unavailable.html', title='Rental dates',
+                               retry_url=request.path, current_page='bookings'), 503
+    if not booking:
+        return redirect(url_for('customer_bookings'))
+    dates = rental_dates(booking)
+    if booking.get('status') != 'active' or not dates:
+        return redirect(url_for('customer_booking_detail', booking_id=booking_id, calendar='unavailable'))
+    # One-day, timezone-independent entries. Only fixed labels and dates leave QuickRent.
+    # A DATE event with no DTEND is exactly one calendar day under RFC 5545.
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//QuickRent//Rental dates//EN',
+             'CALSCALE:GREGORIAN']
+    for action, day in zip(('Pickup', 'Return'), dates):
+        event_id = uuid5(NAMESPACE_URL, f'quickrent:booking:{booking["id"]}:{action}')
+        lines.extend(['BEGIN:VEVENT', f'UID:{event_id}@quickrent', f'DTSTAMP:{stamp}',
+                      f'DTSTART;VALUE=DATE:{day.isoformat().replace("-", "")}',
+                      f'SUMMARY:QuickRent rental: {action}', 'CLASS:PRIVATE', 'TRANSP:TRANSPARENT',
+                      'END:VEVENT'])
+    lines.append('END:VCALENDAR')
+    return '\r\n'.join(lines) + '\r\n', 200, {
+        'Content-Type': 'text/calendar; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="quickrent-rental-dates.ics"',
+    }
+
+
 @app.route('/customer/booking/<booking_id>')
 @customer_login_required
 def customer_booking_detail(booking_id):
-    cid = session['customer']['id']
     try:
-        booking = db.table('bookings').select('*, vehicles(*)').eq('id', booking_id).eq('customer_id', cid).execute()
-        if not booking.data:
+        booking = owned_booking(booking_id, '*, vehicles(id,name,type,shop_id,brand,year,fuel)')
+        if not booking:
             return redirect(url_for('customer_bookings'))
-        b = booking.data[0]
-        payments = db.table('payments').select('*').eq('booking_id', booking_id).eq('customer_id', cid).execute()
     except Exception:
         app.logger.exception('Could not load booking details')
         return render_template('customer/data_unavailable.html', title='Booking details', retry_url=request.path,
                                current_page='bookings'), 503
-    
-    try:
-        days = (datetime.strptime(b['end_date'], '%Y-%m-%d') - datetime.strptime(b['start_date'], '%Y-%m-%d')).days
-        if days == 0: days = 1
-    except: days = 1
-        
-    return render_template('customer/booking_detail.html', booking=b, payments=payments.data or [],
-                           days=days, total=b.get('total_amount') or 0,
-                           rider_state=rider_booking_state(b), current_page='bookings')
+
+    return render_template('customer/booking_detail.html', booking=booking, trip_dates=rental_dates(booking),
+                           total=booking.get('total_amount') or 0, rider_state=rider_booking_state(booking),
+                           current_page='bookings')
 
 @app.route('/customer/profile', methods=['GET', 'POST'])
 @customer_login_required

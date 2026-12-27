@@ -1,4 +1,5 @@
 """Public catalog and owner workspace. Provider state stays server-side."""
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_DOWN
 from math import asin, cos, isfinite, radians, sin, sqrt
 from secrets import compare_digest, token_urlsafe
@@ -14,6 +15,66 @@ VEHICLE_TYPES = {'car', 'bike', 'scooter'}
 SHOP_FIELDS = 'id,name,slug,description,city,address,latitude,longitude,is_published,created_at'
 PUBLIC_VEHICLE_FIELDS = 'id,name,type,brand,year,daily_rate,status,latitude,longitude,shop_id,description'
 MISSING_MARKETPLACE = {'42P01', '42703', 'PGRST204', 'PGRST205'}
+
+
+OWNER_BOOKING_FIELDS = ('id,vehicle_id,booking_ref,start_date,end_date,status,payment_status,'
+                        'total_amount,pickup_location,dropoff_location')
+OPEN_RENTAL_STATUSES = ('pending', 'active', 'overdue')
+
+
+def owner_booking_lists(client, fleet):
+    """Keep open rentals independent of the recent activity window."""
+    vehicle_ids = list(fleet)
+    outstanding, recent = [], []
+    # Keep the PostgREST URL short even for large fleets. Each managed vehicle
+    # permits at most one open rental; the historical window is capped separately.
+    for index in range(0, len(vehicle_ids), 50):
+        batch = vehicle_ids[index:index + 50]
+
+        def query():
+            return client.table('bookings').select(OWNER_BOOKING_FIELDS).in_('vehicle_id', batch)
+
+        outstanding.extend(query().in_('status', OPEN_RENTAL_STATUSES)
+                           .order('start_date').order('id').execute().data or [])
+        recent.extend(query().order('start_date', desc=True).order('id', desc=True)
+                      .limit(150).execute().data or [])
+
+    def sort_key(row):
+        return str(row.get('start_date') or ''), str(row['id'])
+
+    recent = sorted(recent, key=sort_key, reverse=True)[:150]
+    outstanding.sort(key=sort_key)
+    for row in outstanding + recent:
+        row['vehicle_name'] = fleet[str(row['vehicle_id'])]['name']
+    return outstanding, recent
+
+
+def owner_agenda(bookings, today):
+    groups = {'Needs attention': [], 'Today': [], 'Next 7 days': []}
+
+    def iso_day(value):
+        try:
+            return date.fromisoformat(str(value))
+        except ValueError:
+            return None
+
+    def add(day, label, booking):
+        if day is None or day > today + timedelta(days=7):
+            return
+        group = 'Needs attention' if day < today else 'Today' if day == today else 'Next 7 days'
+        groups[group].append((day, label, booking))
+
+    for booking in bookings:
+        start, end = (iso_day(booking.get(key)) for key in ('start_date', 'end_date'))
+        if booking['status'] == 'pending':
+            add(start, 'Review pickup request', booking)
+        elif booking['status'] in ('active', 'overdue'):
+            if booking['status'] == 'active' and start and start >= today:
+                add(start, 'Pickup', booking)
+            add(end, 'Return follow-up' if end and end < today else 'Return', booking)
+    for items in groups.values():
+        items.sort(key=lambda item: (item[0], item[2]['vehicle_name'], item[1], str(item[2]['id'])))
+    return groups
 
 
 def identifier(value):
@@ -400,13 +461,8 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
         try:
             vehicles = client.table('vehicles').select('*').eq('shop_id', shop['id']).order('name').execute().data or []
             fleet = {str(row['id']): row for row in vehicles}
-            bookings = []
-            if fleet:
-                bookings = client.table('bookings').select(
-                    'id,vehicle_id,booking_ref,start_date,end_date,status,payment_status,total_amount,pickup_location,dropoff_location'
-                ).in_('vehicle_id', list(fleet)).order('start_date', desc=True).limit(150).execute().data or []
-                for booking in bookings:
-                    booking['vehicle_name'] = fleet[str(booking['vehicle_id'])]['name']
+            outstanding, bookings = owner_booking_lists(client, fleet)
+            today = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()
         except Exception:
             return unavailable('dashboard', shop=None, vehicles=[], bookings=[])
 
@@ -434,7 +490,9 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
                 except InvalidOperation:
                     pass
 
-        return render('dashboard', shop=shop, vehicles=vehicles, bookings=bookings,
+        return render('dashboard', shop=shop, vehicles=vehicles, active=outstanding,
+                      history=[b for b in bookings if b.get('status') not in OPEN_RENTAL_STATUSES],
+                      agenda=owner_agenda(outstanding, today), agenda_date=today,
                       payments=payments, paid_value=paid_value, reviews=reviews, fleet=fleet,
                       editor=editor, edit_vehicle=vehicle, editor_values=values, error=error), 400 if error else 200
 
@@ -560,3 +618,6 @@ def register_marketplace(app, public_database, user_database, new_supabase, prov
         posted()
         session.clear()
         return redirect(url_for('marketplace'))
+
+    from comparison import register_comparison
+    register_comparison(app, public_database)

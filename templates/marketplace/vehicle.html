@@ -1,7 +1,8 @@
 {% extends 'marketplace/base.html' %}
-{% from 'marketplace/_cards.html' import rating %}
+{% from 'marketplace/_cards.html' import rating, pickup_directions %}
 {% from 'marketplace/_shortlist.html' import vehicle_actions %}
 {% block title %}{{ vehicle.name }} · QuickRent{% endblock %}
+{% from 'marketplace/_comparison.html' import comparison_tray %}
 {% block content %}
 <section class="market-hero market-shop-hero">
   <div>
@@ -15,6 +16,7 @@
 <section class="market-card" aria-label="Rental details">
   {% if vehicle.description %}<p>{{ vehicle.description }}</p>{% endif %}
   <p>Public pickup point: <strong>{{ shop.address }}</strong></p>
+  <div class="market-actions">{{ pickup_directions(shop) }}</div>
   <div class="market-card-foot">
     <div><strong class="market-price">₹{{ '{:,.2f}'.format(vehicle.daily_rate|float) }}</strong> / day</div>
     {% if vehicle.status == 'available' %}
@@ -24,6 +26,7 @@
     {% endif %}
   </div>
 </section>
+{{ comparison_tray() }}
 {{ vehicle_actions(vehicle) }}
 <section class="market-section" aria-labelledby="vehicle-reviews">
   <h2 id="vehicle-reviews">Verified reviews for this vehicle</h2>

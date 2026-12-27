@@ -2,6 +2,7 @@
 {% from 'marketplace/_cards.html' import vehicle_card, rating %}
 {% from 'marketplace/_shortlist.html' import shortlist_panel %}
 {% block title %}QuickRent · Nearby vehicle rentals{% endblock %}
+{% from 'marketplace/_comparison.html' import comparison_tray %}
 {% block content %}
 {% if notice %}<p class="market-card" role="status">{{ notice }}</p>{% endif %}
 <section class="market-hero"><div><p class="market-kicker">The local rental marketplace</p><h1>Find a rental vehicle</h1><p>Compare nearby cars, bikes and scooters from local rental shops. See the price and read verified feedback before you book.</p>{% if not marketplace_disabled %}<a href="{{ url_for('shop_register') }}" class="market-hero-link">List your rental shop <span aria-hidden="true">→</span></a>{% endif %}</div></section>
@@ -28,6 +29,7 @@
   </div>
 </form>
 {{ shortlist_panel() }}
+{{ comparison_tray() }}
 <section aria-labelledby="vehicles-title" class="market-section">
   <div class="market-section-head"><div><p class="market-kicker">Available rides</p><h2 id="vehicles-title">Find a vehicle</h2></div>{% if vehicles %}<span class="market-muted">{{ vehicles|length }} result{{ "" if vehicles|length == 1 else "s" }}</span>{% endif %}</div>
   {% if error %}<p class="market-error" role="alert">{{ error }}</p>{% endif %}

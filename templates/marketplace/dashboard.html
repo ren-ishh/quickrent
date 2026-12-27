@@ -25,14 +25,14 @@
 {% endif %}
 {% endblock %}
 {% macro booking_card(b, actions=false) %}
-<article class="market-card">
+<article class="market-card"{% if actions %} id="booking-{{ b.id }}" tabindex="-1"{% endif %}>
   <div class="market-card-meta"><span class="market-badge">{{ b.status|default('pending')|title }}</span><span>{{ b.booking_ref or '' }}</span></div>
   <h3>{{ b.vehicle_name or 'Vehicle rental' }}</h3>
   <p>{{ b.start_date }} → {{ b.end_date }}</p>
   {% if b.payment_status %}<p>Payment · {{ b.payment_status|title }}{% if b.total_amount is not none %} · ₹{{ '{:,.2f}'.format(b.total_amount|float) }}{% endif %}</p>{% endif %}
   {% if b.pickup_location %}<p><strong>Pickup:</strong> {{ b.pickup_location }}</p>{% endif %}
   {% if b.dropoff_location %}<p><strong>Drop-off:</strong> {{ b.dropoff_location }}</p>{% endif %}
-  {% if actions %}<form class="market-actions" method="post" action="{{ url_for('shop_booking_status', booking_id=b.id) }}">
+  {% if actions and b.status in ('pending', 'active') %}<form class="market-actions" method="post" action="{{ url_for('shop_booking_status', booking_id=b.id) }}">
     <input type="hidden" name="form_token" value="{{ form_token }}">
     {% if b.status == 'pending' %}
       <button class="market-button market-button-small" name="action" value="accept">Accept request</button>
@@ -40,7 +40,7 @@
     {% elif b.status == 'active' %}
       <button class="market-button market-button-small" name="action" value="complete">Mark completed</button>
     {% endif %}
-  </form>{% endif %}
+  </form>{% elif b.status == 'overdue' %}<p class="market-muted">Follow up on this return with your staff.</p>{% endif %}
 </article>
 {% endmacro %}
 {% block content %}
@@ -49,8 +49,6 @@
   <p class="market-error" role="alert">{{ error or 'Your shop could not be loaded.' }}</p>
 {% else %}
 {% set workspace = true %}
-{% set active = bookings|selectattr('status','in',['pending','active'])|list %}
-{% set history = bookings|rejectattr('status','in',['pending','active'])|list %}
 {% set available = vehicles|selectattr('status','equalto','available')|list|length %}
 {% set pending = active|selectattr('status','equalto','pending')|list|length %}
 {% set in_progress = active|selectattr('status','equalto','active')|list|length %}
@@ -64,6 +62,19 @@
     <div><dt>Pending</dt><dd>{{ pending }}</dd></div>
     <div><dt>Active</dt><dd>{{ in_progress }}</dd></div>
   </dl>
+</section>
+<section id="handover" class="market-section owner-agenda" aria-labelledby="handover-title">
+  <p class="market-muted"><time datetime="{{ agenda_date }}">{{ agenda_date.strftime('%d %b %Y') }}</time> · India time</p>
+  <h2 id="handover-title">Pickup and return planner</h2>
+  {% if agenda.values()|select|list %}
+    {% for heading, items in agenda.items() if items %}
+      <h3>{{ heading }}</h3>
+      <ul>{% for day, label, booking in items %}<li>
+        <a href="#booking-{{ booking.id }}"><span><strong>{{ label }}</strong> · {{ booking.vehicle_name }}</span>
+          <small><time datetime="{{ day }}">{{ day.strftime('%d %b') }}</time> · {{ booking.booking_ref or 'View booking' }}</small></a>
+      </li>{% endfor %}</ul>
+    {% endfor %}
+  {% else %}<p class="market-empty">No pickups, returns or requests due in the next 7 days.</p>{% endif %}
 </section>
 <section class="market-section" aria-labelledby="tools-title">
   <h2 id="tools-title">Shop tools</h2>
@@ -80,9 +91,9 @@
   </nav>
 </section>
 <section id="bookings" aria-labelledby="bookings-title" class="market-section">
-  <h2 id="bookings-title">Bookings and rentals</h2><p class="market-muted">Shows the latest 150 bookings by pickup date.</p>
+  <h2 id="bookings-title">Bookings and rentals</h2><p class="market-muted">Open requests and rentals stay here until closed. History and payments show activity from the latest 150 bookings by pickup date.</p>
   {% if active %}<div class="market-grid">{% for b in active %}{{ booking_card(b, true) }}{% endfor %}</div>
-  {% else %}<p class="market-empty">No pending or active rentals.</p>{% endif %}
+  {% else %}<p class="market-empty">No open requests or rentals.</p>{% endif %}
   <details id="history" class="market-section market-owner-disclosure"><summary>Rental history ({{ history|length }})</summary>
     {% if history %}<div class="market-grid">{% for b in history %}{{ booking_card(b) }}{% endfor %}</div>
     {% else %}<p class="market-empty">No past rentals yet.</p>{% endif %}
@@ -105,12 +116,22 @@
       {% include 'marketplace/_vehicle_form_fields.html' %}
     {% endwith %}
   </details>
-  {% if vehicles %}<div class="market-grid">{% for v in vehicles %}
-    <article class="market-card">
+  {% if vehicles %}
+  <div id="fleet-controls" class="market-fields owner-fleet-controls" hidden>
+    <label for="fleet-search">Search your fleet<input type="search" id="fleet-search" placeholder="Vehicle, brand or type" aria-controls="fleet-results"></label>
+    <label for="fleet-status">Vehicle status<select id="fleet-status" aria-controls="fleet-results"><option value="">All statuses</option>
+      {% for status in vehicles|map(attribute='status')|select|unique|sort %}<option value="{{ status }}">{{ status|title }}</option>{% endfor %}
+    </select></label>
+    <p id="fleet-count" class="market-muted" role="status"></p>
+    <button id="fleet-reset" type="button" class="market-button market-secondary market-button-small">Clear filters</button>
+  </div>
+  <div id="fleet-results" class="market-grid">{% for v in vehicles %}
+    <article class="market-card" data-fleet-name="{{ [v.name, v.brand or '', v.type or '']|join(' ') }}" data-fleet-status="{{ v.status }}">
       <div class="market-card-meta"><span class="market-badge">{{ v.status|title }}</span><span>{{ v.type|title }}</span></div>
       <h3>{{ v.name }}</h3><p>₹{{ '{:,.2f}'.format(v.daily_rate|float) }} / day</p>
       <a href="{{ url_for('shop_dashboard', edit=v.id, _anchor='vehicle-editor') }}" aria-label="Edit {{ v.name }}">Edit vehicle</a>
     </article>{% endfor %}</div>
+    <p id="fleet-empty" class="market-empty" hidden>No matching vehicles. Change your search or clear the filters.</p>
   {% else %}<p class="market-empty">Your fleet is empty. List your first vehicle to start accepting bookings.</p>{% endif %}
 </section>
 <section id="payments" aria-labelledby="payments-title" class="market-section">

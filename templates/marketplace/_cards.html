@@ -34,3 +34,9 @@
   <p class="market-muted" data-location-status role="status"></p>
 </div>
 {%- endmacro %}
+
+{% macro pickup_directions(shop) -%}
+{% if shop.latitude is number and shop.longitude is number and -90 <= shop.latitude <= 90 and -180 <= shop.longitude <= 180 %}
+<a class="market-button market-secondary market-button-small" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ shop.latitude }},{{ shop.longitude }}" target="_blank" rel="noopener noreferrer">Directions to pickup point ↗</a>
+{% endif %}
+{%- endmacro %}
