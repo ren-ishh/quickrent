@@ -9,8 +9,11 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/marketplace.css') }}">
 <script src="{{ url_for('static', filename='js/marketplace.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/shop-location.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/shortlist.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/compare.js') }}" defer></script>
 {% block page_assets %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body class="market{% block body_class %}{% endblock %}">
 <a class="market-skip" href="#content">Skip to content</a>
@@ -19,6 +22,7 @@
   <nav aria-label="Primary">
     <a href="{{ url_for('marketplace') }}">Explore</a>
     {% if customer %}<a href="{{ url_for('customer_bookings') }}">My bookings</a>{% elif shop_owner %}<a href="{{ url_for('shop_dashboard') }}">Shop workspace</a>{% elif user %}<a href="{{ url_for('dashboard') }}">Staff dashboard</a>{% else %}<a href="{{ url_for('customer_login') }}">Sign in</a>{% if config.MARKETPLACE_ENABLED %}<a href="{{ url_for('shop_dashboard') }}">Shop Owner</a>{% endif %}{% endif %}
+    <button type="button" class="market-theme-switch" data-theme-switch aria-label="Toggle dark theme" aria-pressed="true">Light theme</button>
   </nav>
 </div></header>{% endblock %}
 <main class="market-wrap" id="content" tabindex="-1">

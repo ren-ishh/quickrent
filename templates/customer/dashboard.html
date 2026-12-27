@@ -7,7 +7,6 @@
   <title>QuickRent — Home</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
-  <script>(function(){try{document.documentElement.classList.toggle('dark',localStorage.getItem('qr-theme')==='dark');}catch(e){}})();</script>
   <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -276,6 +275,7 @@
 </style>
   {% include 'components/pwa_head.html' %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/discovery.css') }}">
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body>
 
@@ -333,17 +333,20 @@
     </div>
     <div class="hero-sub">Explore your city with a ride that fits the way you travel.</div>
     <a href="{{ url_for('marketplace') if config.MARKETPLACE_ENABLED else url_for('explore') }}" class="hero-action">Explore rentals <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    {% if booking_data_unavailable %}
+    <p role="status" class="hero-sub">Booking totals are temporarily unavailable. <a href="{{ url_for('customer_dashboard') }}">Refresh</a></p>
+    {% endif %}
     <div class="hero-stats">
       <div class="hstat">
-        <span class="hstat-val">{{ active_bookings|length }}</span>
+        <span class="hstat-val">{{ '—' if booking_data_unavailable else active_bookings|length }}</span>
         <span class="hstat-lbl">Active</span>
       </div>
       <div class="hstat">
-        <span class="hstat-val">{{ total_bookings }}</span>
+        <span class="hstat-val">{{ '—' if booking_data_unavailable else total_bookings }}</span>
         <span class="hstat-lbl">Total</span>
       </div>
       <div class="hstat">
-        <span class="hstat-val">₹{{ "{:,.0f}".format(total_spent or 0) }}</span>
+        <span class="hstat-val">{% if booking_data_unavailable %}—{% else %}₹{{ "{:,.2f}".format(total_spent or 0).rstrip("0").rstrip(".") }}{% endif %}</span>
         <span class="hstat-lbl">Spent</span>
       </div>
     </div>
@@ -411,7 +414,9 @@
   {% with home_discovery=true %}{% include 'customer/shop_search.html' %}{% endwith %}
 
   <!-- ── ACTIVE RENTALS ── -->
-  {% if active_bookings %}
+  {% if booking_data_unavailable %}
+  <p class="hero-sub" style="margin: 1rem 5%; color:var(--text-secondary);" role="status">Your booking history could not be loaded. <a href="{{ url_for('customer_bookings') }}">Open My bookings</a></p>
+  {% elif active_bookings %}
   <div class="sec-head" style="margin-top:6px;">
     <span class="sec-title">Active Rentals</span>
     <a href="/customer/bookings" class="sec-link">See all</a>
@@ -475,7 +480,6 @@
 
 {% include 'customer/nav.html' %}
 
-<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 <script>
 (function () {
   const toggle = document.getElementById('accountToggle');

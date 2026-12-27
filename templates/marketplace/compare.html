@@ -1,0 +1,46 @@
+{% extends 'marketplace/base.html' %}
+{% from 'marketplace/_cards.html' import rating %}
+{% block title %}Compare rentals · QuickRent{% endblock %}
+{% block content %}
+<section class="market-page-title">
+  <a href="{{ url_for('marketplace') }}">← Explore rentals</a>
+  <p class="market-kicker">Make an informed choice</p>
+  <h1>Compare your rides</h1>
+  <p>Compare current listed prices, public shops and verified ratings side by side. No account required.</p>
+</section>
+{% if error %}<p class="market-error" role="alert">{{ error }}</p>{% endif %}
+{% if selected_ids %}
+<form method="get" class="market-card market-compare-days" action="{{ url_for('compare_vehicles') }}">
+  {% for id in selected_ids %}<input type="hidden" name="vehicle" value="{{ id }}">{% endfor %}
+  <label>Rental duration (days)
+    <input type="number" inputmode="numeric" name="days" min="1" max="90" value="{{ days }}" required>
+  </label>
+  <button class="market-button" type="submit">Update estimated totals</button>
+  <p class="market-muted market-span">Estimates use the listed daily rate only. Final pricing and availability are confirmed during booking; this comparison does not reserve any vehicle.</p>
+</form>
+{% endif %}
+{% if omitted %}<p class="market-empty" role="status">{{ omitted }} selected {{ 'vehicle is' if omitted == 1 else 'vehicles are' }} no longer publicly listed. Unavailable listings have been left out.</p>{% endif %}
+{% if vehicles %}
+<section class="market-section" aria-label="Current vehicle comparison">
+  <div class="market-grid market-compare-grid">
+  {% for v in vehicles %}
+    <article class="market-card market-compare-card">
+      <div class="market-card-meta"><span class="market-badge">{{ v.type|title }}</span><span>{{ 'Currently available' if v.status == 'available' else 'Currently unavailable' }}</span></div>
+      <h2>{{ v.name }}</h2>
+      <p>{{ v.brand or '' }} {{ v.year or '' }}</p>
+      <a href="{{ url_for('public_shop', slug=v.shop.slug) }}">{{ v.shop.name }}{% if v.shop.city %} · {{ v.shop.city }}{% endif %}</a>
+      {{ rating(v.rating_avg, v.rating_count) }}
+      <dl>
+        <div><dt>Price per day</dt><dd>{% if v.estimate is not none %}₹{{ '{:,.2f}'.format(v.estimate / days) }}{% else %}Unavailable{% endif %}</dd></div>
+        <div><dt>Estimate for {{ days }} {{ 'day' if days == 1 else 'days' }}</dt><dd>{% if v.estimate is not none %}₹{{ '{:,.2f}'.format(v.estimate) }}{% else %}Unavailable{% endif %}</dd></div>
+      </dl>
+      {% if lowest is not none and v.estimate == lowest and v.status == 'available' %}<p class="market-compare-best">Lowest listed estimate</p>{% endif %}
+      <a class="market-button" href="{{ url_for('public_vehicle', vehicle_id=v.id) }}">View rental details</a>
+    </article>
+  {% endfor %}
+  </div>
+</section>
+{% elif not error %}
+<div class="market-empty"><strong>Choose vehicles to compare.</strong><p>Select Compare on up to three cards in Explore.</p><a href="{{ url_for('marketplace') }}">Browse rentals</a></div>
+{% endif %}
+{% endblock %}

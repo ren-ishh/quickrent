@@ -1,0 +1,13 @@
+{% macro comparison_tray() -%}
+<section data-comparison-tray class="market-card market-compare-tray" hidden aria-label="Vehicle comparison">
+  <div><strong>Compare rides</strong> <span data-comparison-count>0 of 3 selected</span></div>
+  <p data-comparison-intro class="market-muted">Select up to three vehicles from any shop to compare listed prices.</p>
+  <div data-comparison-items class="market-comparison-items"></div>
+  <div class="market-actions">
+    <a data-comparison-link href="{{ url_for('compare_vehicles') }}" class="market-button market-button-small" hidden>Compare selected</a>
+    <button data-comparison-clear type="button" class="market-button market-secondary market-button-small" hidden>Clear selection</button>
+  </div>
+  <p data-comparison-status role="status" class="market-muted"></p>
+</section>
+<a data-comparison-float href="{{ url_for('compare_vehicles') }}" class="market-button market-compare-float" hidden>Compare selected</a>
+{%- endmacro %}

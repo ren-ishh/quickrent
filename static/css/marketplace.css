@@ -121,3 +121,24 @@ html.dark .market {
 .market-owner-disclosure>summary{display:list-item;width:fit-content;min-height:44px;padding-block:.65rem;cursor:pointer;font-weight:650}
 .market-owner-disclosure[open]>summary{margin-bottom:.65rem}
 .market-owner-disclosure>summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+
+.market-theme-switch{min-height:44px;padding:0 .5rem;border-radius:.5rem;color:var(--text-main);font-size:.85rem;font-weight:650;background:var(--bg-input);border:1px solid var(--border)}
+
+.market-map-pin-button{margin-top:.45rem}
+.market-compare-tray{margin-top:.9rem;gap:.5rem}
+.market-compare-tray [data-comparison-count]{color:var(--text-secondary);font-size:.85rem;margin-left:.4rem}
+.market-comparison-items{display:flex;flex-wrap:wrap;gap:.45rem}
+.market-comparison-items button{max-width:100%;overflow-wrap:anywhere}
+.market-compare-tray [data-comparison-status]:empty,.market-comparison-items:empty{display:none}
+.market-compare-days{max-width:46rem;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.market-compare-card dl{margin:0;display:grid;gap:.35rem;border-block:1px solid var(--border);padding-block:.75rem}
+.market-compare-card dt{font-size:.85rem;color:var(--text-secondary)}.market-compare-card dd{margin:0;font-weight:800;font-size:1.3rem}
+.market-compare-best{font-size:.86rem;font-weight:750;color:var(--text-main);background:var(--accent-soft);padding:.45rem;border-radius:.45rem}
+.market-compare-card h2{overflow-wrap:anywhere}
+@media(max-width:420px){.market-compare-days{grid-template-columns:1fr}}
+
+.market-compare-float{position:fixed;right:max(1rem,env(safe-area-inset-right));bottom:calc(.9rem + env(safe-area-inset-bottom,0px));z-index:25;box-shadow:0 6px 24px #0004;border:1px solid var(--market-control-line);border-radius:999px}
+.market:has(.market-compare-float:not([hidden])){padding-bottom:4.5rem}
+
+.market-directions{margin-block:.5rem}
+.market-directions:empty{display:none}

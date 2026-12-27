@@ -6,8 +6,8 @@
   <title>QuickRent — Profile</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
-  <script>(function(){const t=localStorage.getItem('qr-theme')||'light';document.documentElement.classList.add(t);})();</script>
   {% include 'components/pwa_head.html' %}
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body style="background:var(--bg-page);min-height:100dvh;">
 
@@ -49,7 +49,7 @@
         <p class="text-xs mt-0.5" style="color:var(--text-muted);">Total Bookings</p>
       </div>
       <div class="rounded-xl p-3 text-center" style="background:var(--bg-page);">
-        <p class="text-xl font-bold" style="color:#16a34a;">₹{{ "{:,}".format(total_spent|int) }}</p>
+        <p class="text-xl font-bold" style="color:#16a34a;">₹{{ "{:,.2f}".format(total_spent or 0) }}</p>
         <p class="text-xs mt-0.5" style="color:var(--text-muted);">Total Spent</p>
       </div>
     </div>
@@ -171,7 +171,6 @@
 
 {% include 'customer/nav.html' %}
 
-<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 <script>
 async function saveProfile() {
   const name  = document.getElementById('p_name').value.trim();

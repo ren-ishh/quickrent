@@ -4,6 +4,7 @@
   <button type="button" class="market-button market-button-small market-secondary"
           data-save-vehicle="{{ url_for('public_vehicle', vehicle_id=vehicle.id) }}"
           data-vehicle-name="{{ vehicle.name }}" aria-pressed="false">Save</button>
+  <button type="button" class="market-button market-button-small market-secondary" data-compare-vehicle="{{ vehicle.id }}" data-compare-name="{{ vehicle.name }}" aria-pressed="false" hidden>Compare</button>
   <button type="button" class="market-button market-button-small market-secondary"
           data-share-url="{{ url_for('public_vehicle', vehicle_id=vehicle.id) }}"
           data-share-title="{{ vehicle.name }}" aria-label="Share {{ vehicle.name }}">Share</button>

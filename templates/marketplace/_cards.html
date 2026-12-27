@@ -25,6 +25,18 @@
   <label>Latitude <input name="latitude" inputmode="decimal" type="number" min="-90" max="90" step="any" value="{{ value.latitude if value.latitude is defined and value.latitude is not none else '' }}" {% if required %}required{% endif %}></label>
   <label>Longitude <input name="longitude" inputmode="decimal" type="number" min="-180" max="180" step="any" value="{{ value.longitude if value.longitude is defined and value.longitude is not none else '' }}" {% if required %}required{% endif %}></label>
   <button type="button" class="market-button market-secondary" data-use-location hidden>Use my location</button>
+  <div class="market-span" data-map-pin-helper hidden>
+    <label>Or paste a Google Maps pin or coordinates
+      <input type="text" data-map-pin placeholder="e.g. 18.52, 73.85" maxlength="2048" autocomplete="off" spellcheck="false">
+    </label>
+    <button type="button" class="market-button market-secondary market-map-pin-button" data-use-map-pin>Use this pickup point</button>
+  </div>
   <p class="market-muted" data-location-status role="status"></p>
 </div>
+{%- endmacro %}
+
+{% macro pickup_directions(shop) -%}
+{% if shop.latitude is number and shop.longitude is number and -90 <= shop.latitude <= 90 and -180 <= shop.longitude <= 180 %}
+<a class="market-button market-secondary market-button-small" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ shop.latitude }},{{ shop.longitude }}" target="_blank" rel="noopener noreferrer">Directions to pickup point ↗</a>
+{% endif %}
 {%- endmacro %}

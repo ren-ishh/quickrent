@@ -6,8 +6,8 @@
   <title>QuickRent — Booking Details</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/utilities.css') }}"/>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}"/>
-  <script>(function(){const t=localStorage.getItem('qr-theme')||'light';document.documentElement.classList.add(t);})();</script>
   {% include 'components/pwa_head.html' %}
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </head>
 <body style="background:var(--bg-page); color:var(--text-main); min-height:100dvh;" class="transition-colors duration-300">
 
@@ -33,22 +33,17 @@
     <p class="text-xs font-bold uppercase tracking-wider mb-1" style="color:var(--text-muted);">Booking Reference</p>
     <h2 class="text-2xl font-mono font-bold mb-3" style="color:var(--text-main);">{{ booking.booking_ref }}</h2>
 
-    <div class="inline-block px-4 py-1.5 rounded-full text-sm font-bold"
-         style="{% if booking.payment_status == 'paid' %}background:rgba(22, 163, 74, 0.1);color:#16a34a;
-                {% else %}background:var(--bg-row);color:var(--text-secondary);{% endif %}">
-      {% if booking.payment_status == 'paid' %}
-        ✓ Payment Complete
-      {% else %}
-        {{ rider_state.label }}
-      {% endif %}
-    </div>
+    <p class="inline-block px-4 py-1.5 rounded-full text-sm font-bold"
+       style="background:var(--bg-row);color:var(--text-secondary);">{{ rider_state.label }}</p>
+    {% if rider_state.paid %}<p class="text-sm mt-1">Payment complete</p>{% endif %}
   </div>
 
   <div class="c-card p-4 mb-4 flex items-center gap-4" style="background:var(--bg-surface); border:1px solid var(--border);">
     <div class="vehicle-type-mark vehicle-type-mark--large w-16 h-16 rounded-2xl shrink-0">
       {% if booking.vehicles and booking.vehicles.type == 'car' %}CAR
       {% elif booking.vehicles and booking.vehicles.type == 'bike' %}BIKE
-      {% else %}SCOOT{% endif %}
+      {% elif booking.vehicles and booking.vehicles.type == 'scooter' %}SCOOT
+      {% else %}RIDE{% endif %}
     </div>
     <div>
       <p class="font-bold text-lg" style="color:var(--text-main);">{{ booking.vehicles.name if booking.vehicles else 'Unknown Vehicle' }}</p>
@@ -61,25 +56,38 @@
     </div>
   </div>
 
-  <div class="c-card p-4 mb-4 flex items-center justify-between" style="background:var(--bg-surface); border:1px solid var(--border);">
-    <div class="text-center w-1/2 border-r" style="border-color:var(--border);">
-      <p class="text-[10px] font-semibold uppercase mb-1" style="color:var(--text-muted);">Pick-up</p>
-      <p class="text-sm font-bold" style="color:var(--text-main);">{{ booking.start_date }}</p>
-    </div>
-    <div class="text-center w-1/2">
-      <p class="text-[10px] font-semibold uppercase mb-1" style="color:var(--text-muted);">Return</p>
-      <p class="text-sm font-bold" style="color:var(--text-main);">{{ booking.end_date }}</p>
-    </div>
-  </div>
+  <section class="c-card p-4 mb-4" aria-labelledby="rental-dates-heading" style="background:var(--bg-surface);border:1px solid var(--border);">
+    <h2 id="rental-dates-heading" class="font-bold text-sm mb-3">Pickup and return</h2>
+    {% if trip_dates %}
+    <dl class="flex gap-4">
+      {% for label, day in [('Pickup', trip_dates[0]), ('Return', trip_dates[1])] %}
+      <div class="w-1/2">
+        <dt class="text-xs" style="color:var(--text-muted);">{{ label }}</dt>
+        <dd class="text-sm font-bold"><time datetime="{{ day.isoformat() }}">{{ day.strftime('%a, %d %b %Y') }}</time></dd>
+      </div>
+      {% endfor %}
+    </dl>
+    {% else %}
+    <p class="text-sm">The saved dates are missing or inconsistent. Confirm them with the rental shop.</p>
+    {% endif %}
+    {% if request.args.get('calendar') == 'unavailable' and (booking.status != 'active' or not trip_dates) %}
+    <p class="text-sm mt-3" role="status">Calendar download unavailable for this booking. Check its current status and dates.</p>
+    {% endif %}
+    {% if booking.status == 'active' and trip_dates %}
+    <a href="{{ url_for('customer_booking_calendar', booking_id=booking.id) }}"
+       class="inline-flex items-center min-h-11 font-semibold mt-3">Save dates to calendar <span aria-hidden="true">&nbsp;↓</span></a>
+    <p class="text-xs" style="color:var(--text-secondary);">Two all-day entries, without addresses or payment details. Confirm handover times with the shop. Saved dates don’t update automatically.</p>
+    {% endif %}
+  </section>
 
   {% if booking.pickup_location or booking.dropoff_location %}
   <div class="c-card p-4 mb-4" style="background:var(--bg-surface); border:1px solid var(--border);">
     <h2 class="font-bold text-sm mb-3" style="color:var(--text-main);">Trip route</h2>
     {% if booking.pickup_location %}<p class="text-sm mb-2" style="color:var(--text-secondary);"><strong>Pickup:</strong> {{ booking.pickup_location }}</p>{% endif %}
     {% if booking.dropoff_location %}<p class="text-sm" style="color:var(--text-secondary);"><strong>Drop-off:</strong> {{ booking.dropoff_location }}</p>{% endif %}
-    {% if booking.distance_km is not none %}<p class="text-sm font-semibold mt-3" style="color:var(--text-main);">{{ "%.1f"|format(booking.distance_km|float) }} km estimated route</p>{% endif %}
+    {% if booking.get('distance_km') is not none %}<p class="text-sm font-semibold mt-3" style="color:var(--text-main);">{{ "%.1f"|format(booking.distance_km|float) }} km estimated route</p>{% endif %}
     {% if booking.estimated_duration_minutes %}<p class="text-xs mt-1" style="color:var(--text-muted);">About {{ booking.estimated_duration_minutes }} minutes, depending on traffic.</p>{% endif %}
-    {% if booking.pickup_latitude is not none and booking.dropoff_latitude is not none %}
+    {% if booking.get('pickup_latitude') is not none and booking.get('pickup_longitude') is not none and booking.get('dropoff_latitude') is not none and booking.get('dropoff_longitude') is not none %}
     <a class="inline-block mt-3 text-sm font-semibold" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin={{ booking.pickup_latitude }},{{ booking.pickup_longitude }}&destination={{ booking.dropoff_latitude }},{{ booking.dropoff_longitude }}">Open directions</a>
     {% endif %}
   </div>
@@ -94,7 +102,7 @@
   </div>
 
   {% if booking.payment_status == 'paid' %}
-    <a href="/customer/invoice/{{ booking.id }}/pdf"
+    <a href="{{ url_for('download_invoice', booking_id=booking.id) }}"
        class="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-4 rounded-2xl transition-colors">
       <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="w-5 h-5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
       Download Receipt
@@ -113,7 +121,6 @@
 
 {% include 'customer/nav.html' %}
 
-<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 {% if rider_state.can_pay %}
 <script id="checkout-customer" type="application/json">{{ {'name': customer.name, 'email': customer.email} | tojson }}</script>
 <script src="{{ url_for('static', filename='js/checkout.js') }}" defer></script>
